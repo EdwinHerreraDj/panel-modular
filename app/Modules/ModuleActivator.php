@@ -161,15 +161,32 @@ final class ModuleActivator
 
         if ($configWasCached) {
             Artisan::call('config:cache');
+            // `route:cache` arranca una aplicación nueva que hace `require` de
+            // este archivo. Con OPcache (PHP-FPM en producción) ese `require`
+            // devolvería la copia compilada de antes durante unos segundos
+            // —`opcache.revalidate_freq`—, y las rutas se cachearían con la
+            // lista vieja de módulos: el menú enlazaría a rutas que no existen.
+            $this->forgetCompiled(app()->getCachedConfigPath());
             $done[] = 'Configuración vuelta a cachear';
         }
 
         if ($routesWereCached) {
             Artisan::call('route:cache');
+            $this->forgetCompiled(app()->getCachedRoutesPath());
             $done[] = 'Rutas vueltas a cachear';
         }
 
         return $done;
+    }
+
+    /**
+     * Hace que OPcache vuelva a leer un archivo recién reescrito.
+     */
+    private function forgetCompiled(string $path): void
+    {
+        if (function_exists('opcache_invalidate')) {
+            opcache_invalidate($path, true);
+        }
     }
 
     /**
