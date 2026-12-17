@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\ModuleController;
 use App\Models\User;
 use App\Modules\ModuleActivator;
+use App\Modules\ModuleRegistry;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Inertia\Testing\AssertableInertia;
 
@@ -38,10 +40,29 @@ it('enseña los módulos instalados y cuáles están activos', function (): void
             $byKey = array_column($modules, 'active', 'key');
 
             expect($page->toArray()['component'])->toBe('Modules/Index')
-                ->and($byKey)->toHaveKey('blog', true)
-                ->and($byKey)->toHaveKey('catalogo', true);
+                // Todos los que hay en el disco, y encendidos solo los de esta
+                // instalación: la pantalla es del núcleo y vale con cualquiera,
+                // también con ninguno.
+                ->and(array_keys($byKey))->toBe(app(ModuleRegistry::class)->available())
+                ->and(array_keys(array_filter($byKey)))->toEqualCanonicalizing(app(ModuleRegistry::class)->keys());
         });
 });
+
+it('distingue los encendidos de los apagados', function (array $enabled): void {
+    config()->set('modules.enabled', $enabled);
+    app()->forgetInstance(ModuleRegistry::class);
+
+    $screen = app(ModuleController::class)->index();
+    $modules = (fn (): array => $this->props['modules'])->call($screen);
+
+    expect(array_column($modules, 'key'))->toContain('blog', 'catalogo', 'tienda')
+        ->and(array_column(array_filter($modules, fn (array $m): bool => $m['active']), 'key'))
+        ->toEqualCanonicalizing($enabled);
+})->with([
+    'ninguno' => [[]],
+    'solo uno' => [['catalogo']],
+    'todos' => [['blog', 'catalogo', 'tienda']],
+]);
 
 it('cuenta lo que aporta cada módulo', function (): void {
     $this->actingAs(User::factory()->superAdmin()->create())
