@@ -71,6 +71,13 @@ git clone <repositorio> ~/paneles/tucliente
 git clone <repositorio> ~/web/panel.tucliente.com/private/panel
 ```
 
+Y sitúate en la versión que vas a instalar:
+
+```bash
+cd <carpeta del proyecto>
+git checkout <etiqueta o commit>
+```
+
 ## 3. La base de datos
 
 Créala desde el panel del alojamiento con **utf8mb4** y guarda la contraseña.
@@ -257,10 +264,10 @@ php artisan panel:publicar --forzar    # guarda una copia del anterior
 ```
 
 **Si el proyecto se subió sin Git**, el script no puede volver atrás solo. Haz
-copia de la base de datos, clona el repositorio en una carpeta nueva, copia en ella
-el `.env` y `storage/app`, y ejecuta ahí `desplegar.sh instalar --version=<commit>`:
-con una base de datos que ya tiene contenido, solo aplica las migraciones que
-falten. Cuando funcione, cambia la carpeta del dominio.
+copia de la base de datos, clona el repositorio en una carpeta nueva, sitúala en
+la versión con `git checkout <commit>`, copia en ella el `.env` y `storage/app`, y
+ejecuta ahí `bash scripts/desplegar.sh instalar`: con una base de datos que ya tiene
+contenido, solo aplica las migraciones que falten. Cuando funcione, cambia la carpeta del dominio.
 
 ---
 
