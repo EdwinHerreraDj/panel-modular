@@ -1,0 +1,11 @@
+# Red de seguridad, no la configuración correcta.
+#
+# La carpeta del dominio debe ser public/. Si por error apunta aquí, a la raíz del
+# proyecto, esto impide que se descarguen el .env, el código y los registros. A
+# public/ no le afecta. nginx no lee este archivo: compruébalo siempre con
+# `php artisan panel:comprobar --web`.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^public(/|$) - [L]
+    RewriteRule ^ - [F]
+</IfModule>

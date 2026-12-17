@@ -5,6 +5,12 @@
 
     RewriteEngine On
 
+    # Archivos ocultos: ni aunque alguien los suba por error
+    RewriteRule (^|/)\.(?!well-known(/|$)) - [F]
+
+    # En la carpeta de subidas no se ejecuta nada
+    RewriteRule ^storage/.*\.(php\d?|phtml|phar|pht|cgi|pl|py|sh)$ - [F,NC]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
