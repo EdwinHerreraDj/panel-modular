@@ -1,0 +1,1 @@
+import{p as e,s as t,t as n}from"./app-__y3_O5c.js";var r=e(t(),1),i=n();function a({label:e,...t}){let n=r.useId();return i.jsxs(`div`,{className:`flex items-center`,children:[i.jsx(`input`,{...t,id:n,type:`checkbox`,className:`form-check-input border border-neutral-300`}),i.jsx(`label`,{className:`ps-2`,htmlFor:n,children:e})]})}export{a as t};

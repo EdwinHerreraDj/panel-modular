@@ -1,0 +1,1 @@
+import{t as e}from"./app-__y3_O5c.js";var t=e();function n({id:e,message:n}){return n?t.jsxs(`p`,{id:e,className:`invalid-feedback`,role:`alert`,children:[t.jsx(`i`,{className:`ri-error-warning-line mt-px shrink-0 text-base leading-none`,"aria-hidden":`true`}),t.jsx(`span`,{children:n})]}):null}export{n as t};

@@ -1,0 +1,1 @@
+import{p as e,s as t}from"./app-__y3_O5c.js";var n=e(t(),1);function r(e,t=300){let[r,i]=n.useState(e);return n.useEffect(()=>{let n=window.setTimeout(()=>i(e),t);return()=>window.clearTimeout(n)},[e,t]),r}export{r as t};

@@ -1,0 +1,1 @@
+import{a as e,p as t,s as n}from"./app-__y3_O5c.js";var r=t(n(),1);function i(){let{auth:t}=e().props,n=t.user?.is_super_admin===!0,i=r.useCallback(e=>n||t.permissions.includes(e),[n,t.permissions]);return{can:i,canAny:r.useCallback(e=>e.some(e=>i(e)),[i]),isSuperAdmin:n}}export{i as t};

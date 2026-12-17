@@ -1,0 +1,1 @@
+import{p as e,s as t,t as n}from"./app-__y3_O5c.js";var r=e(t()),i=n(),a=r.forwardRef(({title:e,titleId:t,...n},r)=>i.jsxs(`svg`,{viewBox:`0 0 24 24`,width:`1.2em`,height:`1.2em`,ref:r,"aria-labelledby":t,...n,children:[e?i.jsx(`title`,{id:t,children:e}):null,i.jsx(`path`,{fill:`currentColor`,d:`M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z`})]}));export{a as t};

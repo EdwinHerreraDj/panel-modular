@@ -90,7 +90,7 @@ desde la dirección anterior.
 
 - PHP **8.3+** con `pdo_mysql`, `gd`, `exif`, `fileinfo`, `intl`, `mbstring`, `zip`
 - Composer 2
-- Node.js 22+ y npm 10+
+- Node.js 24 LTS recomendado (mínimo 22.12) y npm 10+
 - MySQL 8+ / MariaDB
 
 ## Stack
