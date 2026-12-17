@@ -1,355 +1,360 @@
-# Instalar el panel en un cliente
+# Instalar y actualizar el panel en un cliente
 
-Guía para poner el panel en un **subdominio** de un alojamiento **compartido**.
-Es el mismo procedimiento para todos los clientes, así que conviene seguirlo tal
-cual: lo que aquí se salta, se paga después.
+Guía para poner el panel en un **subdominio** de un servidor **compartido**, sin
+permisos de administración. Es el mismo procedimiento para todos los clientes.
 
-Tiempo aproximado: **30 minutos** la primera vez, 10 cuando ya lo has hecho un
-par de veces.
+- [Antes de empezar](#antes-de-empezar)
+- [Instalar](#1-elegir-la-modalidad)
+- [Actualizar](#actualizar)
+- [Volver atrás](#volver-atrás)
+- [Actualizar una instalación anterior a este procedimiento](#actualizar-una-instalación-anterior-a-este-procedimiento)
+- [Si algo va mal](#si-algo-va-mal)
 
 ---
 
 ## Antes de empezar
 
-Necesitas del alojamiento:
+Del servidor:
 
-- **PHP 8.3 o superior**, con `pdo_mysql`, `gd`, `exif`, `fileinfo`, `mbstring` e `intl`
-- **MySQL 8** o MariaDB
-- Acceso por **SSH** (si no lo hay, mira [Sin acceso SSH](#sin-acceso-ssh))
-- Poder crear un **subdominio** y apuntar su carpeta raíz
-- **Certificado SSL** para el subdominio (Let's Encrypt vale)
-- Datos de **SMTP** para enviar correo
+- **PHP 8.3 o superior**, en la web y en la consola, con `pdo_mysql`, `gd`,
+  `exif`, `fileinfo`, `mbstring` e `intl`, y `memory_limit` de **128 MB o más**
+- `upload_max_filesize` de 5 MB y `post_max_size` de 6 MB, como mínimo
+- **MySQL 8** o MariaDB, con `mysqldump` y `mysql` en la consola
+- **SSH**, Git, Composer 2 y 1 GB de disco libre
+- Unos 700 MB de memoria libre durante la compilación
+- **Certificado SSL** para el subdominio y datos de **SMTP**
 
-Y del cliente:
+Del cliente: el dominio de la web pública, el nombre y el logotipo.
 
-- El dominio de la web pública que va a mostrar los artículos
-- Nombre del blog y logotipo
+### Node.js, sin permisos de administración
 
-> **Comprueba el `memory_limit` antes de nada.** Con menos de 128 MB las
-> imágenes grandes no se pueden procesar. Suele ajustarse desde el panel del
-> alojamiento.
+El frontend se compila en el servidor. Node se instala con NVM **en la cuenta del
+usuario**, así que no afecta a las demás webs:
+
+1. Instala NVM siguiendo <https://github.com/nvm-sh/nvm#installing-and-updating>.
+2. Instala la versión exacta que pide el proyecto, la del archivo `.nvmrc`:
+
+```bash
+nvm install 24.24.0
+```
+
+Vale cualquier Node desde el 22.12, pero la versión probada es esa.
 
 ---
 
-## 1. El subdominio
+## 1. Elegir la modalidad
 
-Crea `blog.tucliente.com` (o `panel.tucliente.com`) y **apunta su carpeta raíz a
-`public/`** del proyecto, no a la carpeta del proyecto.
+| | Convencional | Separada |
+|---|---|---|
+| Cuándo | Se puede elegir la carpeta raíz del dominio | La carpeta del dominio es fija (**HestiaCP** y parecidos) |
+| Código | `~/paneles/tucliente` | Una carpeta privada, por ejemplo `private/panel` |
+| Carpeta del dominio | `~/paneles/tucliente/public` | La que da el alojamiento, por ejemplo `public_html` |
+| `APP_PUBLIC_PATH` | Sin poner | La carpeta del dominio |
 
-Ejemplo, subiendo el proyecto a `~/paneles/tucliente`:
+En la modalidad separada, `php artisan panel:publicar` lleva a la carpeta del
+dominio los archivos públicos, la compilación y un `index.php` que sabe dónde está
+el proyecto. El script de despliegue lo hace solo.
 
-```
-Subdominio:     blog.tucliente.com
-Carpeta raíz:   /home/usuario/paneles/tucliente/public
-```
+> **Nunca dejes el proyecto dentro de la carpeta del dominio.** Quedarían a la
+> vista el `.env`, con sus contraseñas, y todo el código. Es la equivocación más
+> grave de toda la instalación.
 
-Esto importa: si la raíz apunta al proyecto entero, quedan accesibles desde
-internet el `.env`, la base del código y `storage/`. **Es la equivocación más
-grave de toda la instalación.**
+Crea el subdominio y activa el certificado antes de seguir.
 
-Si tu alojamiento no deja elegir la carpeta, mira
-[Si la raíz no se puede cambiar](#si-la-raíz-no-se-puede-cambiar).
-
-Activa el certificado SSL antes de continuar.
-
----
-
-## 2. Subir el proyecto
-
-Con Git:
+## 2. Descargar el proyecto
 
 ```bash
-cd ~/paneles
-git clone <repositorio> tucliente
-cd tucliente
+# Convencional
+git clone <repositorio> ~/paneles/tucliente
+
+# Separada, con la estructura de HestiaCP
+git clone <repositorio> ~/web/panel.tucliente.com/private/panel
 ```
-
-Si el alojamiento no tiene Git, sube por SFTP **todo menos** `node_modules/`,
-`vendor/`, `.env` y `.git/`.
-
-### Dependencias
-
-```bash
-composer install --no-dev --optimize-autoloader
-```
-
-`--no-dev` deja fuera las herramientas de desarrollo: menos archivos y menos
-superficie expuesta.
-
-**Los assets se compilan en tu máquina, no en el servidor.** Un compartido no
-suele tener Node y, si lo tiene, se queda sin memoria:
-
-```bash
-# En tu ordenador
-npm run build
-# y sube la carpeta public/build al servidor
-```
-
----
 
 ## 3. La base de datos
 
-Créala desde el panel del alojamiento con **utf8mb4**:
-
-```
-Nombre:   tucliente_blog
-Usuario:  tucliente_blog
-```
-
-Guarda la contraseña: hace falta en el paso siguiente.
-
----
+Créala desde el panel del alojamiento con **utf8mb4** y guarda la contraseña.
 
 ## 4. Configuración
 
 ```bash
+cd <carpeta del proyecto>
 cp .env.example .env
+chmod 600 .env
 nano .env
 ```
 
 Lo que **hay que cambiar sí o sí**:
 
 ```dotenv
-APP_NAME="Blog de Tu Cliente"
+APP_NAME="Panel de Tu Cliente"
 APP_ENV=production
 APP_DEBUG=false
-APP_URL=https://blog.tucliente.com
+APP_URL=https://panel.tucliente.com
 
-DB_DATABASE=tucliente_blog
-DB_USERNAME=tucliente_blog
-DB_PASSWORD=la-que-generaste
+# Solo en la modalidad separada. Absoluta, o relativa a la carpeta del proyecto
+APP_PUBLIC_PATH=../../public_html
 
-# Zona horaria: la misma en los dos sitios
-APP_TIMEZONE=UTC
+DB_DATABASE=tucliente_panel
+DB_USERNAME=tucliente_panel
+DB_PASSWORD="la-que-generaste"
 DB_TIMEZONE=+00:00
 
-# Correo: sin esto nadie puede recuperar su contraseña
+MODULES_ENABLED=blog
+
 MAIL_MAILER=smtp
 MAIL_HOST=smtp.tualojamiento.com
 MAIL_PORT=587
-MAIL_USERNAME=blog@tucliente.com
-MAIL_PASSWORD=...
-MAIL_FROM_ADDRESS=blog@tucliente.com
-MAIL_FROM_NAME="Blog de Tu Cliente"
+MAIL_USERNAME=panel@tucliente.com
+MAIL_PASSWORD="..."
+MAIL_FROM_ADDRESS=panel@tucliente.com
 
-# Seguridad
+LOG_LEVEL=warning
 SECURITY_HSTS_ENABLED=true
-API_REQUIRE_KEY=true
 
 # Dominios de la web pública, si va a llamar a la API desde el navegador
 API_ALLOWED_ORIGINS=https://www.tucliente.com
 ```
 
-> **`DB_TIMEZONE` se fija ahora y no se toca más.** Las fechas guardadas se
-> interpretan con esa zona: cambiarla más adelante desplaza todo el historial.
-
----
+> **`DB_TIMEZONE` se fija ahora y no se toca más.** Cambiarla con datos ya
+> guardados desplaza todas las fechas.
 
 ## 5. Instalar
 
 ```bash
-php artisan panel:instalar
+bash scripts/desplegar.sh instalar --version=<etiqueta o commit>
+php artisan panel:crear-superadmin
+php artisan panel:comprobar --web
 ```
 
-Hace lo siguiente y te va contando:
+El primero instala las dependencias, compila, crea las tablas, los roles y el
+enlace de las imágenes, y publica los archivos. Si PHP, Composer o NVM no están en
+su sitio habitual, indícalo: `--php=/usr/bin/php8.3`, `--composer=<ruta>`,
+`--nvm=<carpeta>`.
 
-1. Genera `APP_KEY`
-2. Aplica las migraciones
-3. Crea los roles y permisos
-4. Enlaza `public/storage`
-5. Te pide crear la cuenta de superadministrador
-6. Cachea configuración, rutas y vistas
-7. Lanza la comprobación final
+El último es **la lista de comprobación**: tiene que salir todo en verde. Con
+`--web` pide páginas a `APP_URL` como un navegador y comprueba, entre otras cosas,
+que el `.env` no se puede descargar.
 
-Si algo falla, lo dice con la solución al lado.
+## 6. Tareas programadas
 
-### Permisos
-
-Si el paso 4 se queja:
-
-```bash
-chmod -R 755 storage bootstrap/cache
-```
-
----
-
-## 6. Comprobar
-
-```bash
-php artisan panel:comprobar
-```
-
-Tiene que salir **todo en verde**. Este comando es la lista de comprobación:
-si dice que algo falta, falta de verdad.
-
-Repítelo después de cada cambio en el `.env` (recordando `php artisan config:cache`).
-
----
-
-## 7. Publicación programada
-
-Si el alojamiento admite cron, añade **una sola entrada**:
+Si hay cron, una sola entrada:
 
 ```cron
-* * * * * cd /home/usuario/paneles/tucliente && php artisan schedule:run >> /dev/null 2>&1
+* * * * * cd <carpeta del proyecto> && php artisan schedule:run >> /dev/null 2>&1
 ```
 
-Con eso se publica lo programado al minuto y se podan los registros de noche.
+**Si no lo hay, no pasa nada**: la aplicación hace lo mismo después de responder a
+una visita. La única diferencia es que lo programado se publica cuando alguien
+entra o la web pide contenido, no al minuto exacto.
 
-**Si no hay cron, no pasa nada**: la aplicación lleva una red de seguridad que
-hace lo mismo después de responder a una visita. La diferencia es que lo
-programado se publica cuando alguien entra al panel o la web pide artículos, no
-al minuto exacto.
+## 7. Conectar la web pública y entregar
 
----
+En el panel, **Administración → Conexión web**: descarga la documentación para
+quien haga la web, crea una clave (añade su dominio si llama desde el navegador) y
+**envíala por otro canal**. El probador confirma que la API responde.
 
-## 8. Conectar la web pública
-
-En el panel, **Administración → Conexión web**:
-
-1. **Descarga la documentación** y envíasela a quien haga la web.
-2. **Crea una clave** con el nombre de la web. Si va a llamar a la API desde el
-   navegador, añade su dominio.
-3. **Envía la clave por otro canal**, nunca dentro del documento.
-4. Usa el **probador** para confirmar que la API devuelve lo que debe.
+Al cliente, la dirección y su cuenta. Recuérdale que cambie la contraseña al
+entrar.
 
 ---
 
-## 9. Entregar al cliente
+## Actualizar
 
-- Dirección del panel y su cuenta
-- Recuérdale que **cambie la contraseña** al entrar: la que le diste la conoces tú
-- Explícale que los artículos tardan unos minutos en verse en la web, por la caché
+```bash
+cd <carpeta del proyecto>
+
+# Revisa si se puede, sin cambiar nada
+bash scripts/desplegar.sh comprobar  --version=<etiqueta o commit>
+
+# Actualiza
+bash scripts/desplegar.sh actualizar --version=<etiqueta o commit>
+```
+
+La versión es siempre **exacta**: una etiqueta o un commit. Una rama se rechaza,
+porque puede cambiar entre que se prueba y se despliega.
+
+Qué hace, por este orden:
+
+1. **Comprueba**: usuario, PHP, Composer, espacio, base de datos, archivos
+   cambiados a mano y que no haya otro despliegue en marcha.
+2. **Prepara** la versión nueva en una carpeta aparte, con la web abierta:
+   Composer, Node, `npm ci --include=dev` y `npm run build`. Si algo falla aquí, la
+   web ni se entera.
+3. Pone la web **en mantenimiento** y copia la base de datos, el `.env`, las
+   dependencias y la compilación anterior.
+4. **Cambia** el código, publica los archivos, aplica las migraciones y rehace las
+   cachés.
+5. **Comprueba** la versión nueva, también desde la web, antes de abrirla.
+6. **Abre** la web. Si algo ha fallado desde el paso 3, deja antes todo como
+   estaba, incluida la base de datos.
+
+La web está cerrada solo entre los pasos 3 y 6: segundos, más lo que tarden las
+migraciones. Mientras tanto, la API también responde 503.
+
+El `.env`, `storage/` y los archivos cambiados a mano no se tocan.
+
+| Opción | Para qué |
+|---|---|
+| `--php=`, `--composer=`, `--nvm=` | Rutas, si no son las habituales |
+| `--instalar-node` | Instala con NVM la versión de `.nvmrc` si falta |
+| `--respaldos=<carpeta>` | Dónde guardar las copias (por defecto, `storage/despliegues`) |
+| `--conservar=<n>` | Cuántas guardar (por defecto, 3) |
+| `--sin-copia-bd` | Si la copia se hace por otro medio. Un fallo en una migración habrá que arreglarlo a mano |
+| `--sin-http` | Si el servidor no puede acceder a su propio dominio. Compruébalo tú después |
+
+Si se corta la conexión SSH durante el cambio, el script sigue hasta el final y
+deja el resultado en el registro. Si el servidor se apaga a mitad, la siguiente
+ejecución lo detecta y dice cómo deshacerlo.
+
+### Volver atrás
+
+```bash
+bash scripts/desplegar.sh listar
+bash scripts/desplegar.sh revertir          # la última
+```
+
+Vuelven el código, las dependencias y la compilación. **La base de datos se queda
+como está**, con lo que se haya escrito desde la actualización. Si la versión
+anterior no funciona con las migraciones nuevas:
+
+```bash
+bash scripts/desplegar.sh revertir --con-base-de-datos
+```
+
+> Eso **borra lo guardado desde la actualización**: artículos, imágenes
+> registradas, usuarios. Antes se guarda una copia de cómo estaba.
+
+---
+
+## Actualizar una instalación anterior a este procedimiento
+
+Las versiones antiguas llevaban `public/build` dentro del repositorio y no traían
+el script. **No uses `git pull`**: al quitar esa carpeta del repositorio, Git
+borraría la compilación y el panel se quedaría en blanco hasta volver a compilar.
+
+La primera vez se saca el script de la versión nueva:
+
+```bash
+cd <carpeta del proyecto>
+git fetch --tags origin
+git show <commit>:scripts/desplegar.sh > ~/desplegar.sh
+
+bash ~/desplegar.sh comprobar  --proyecto="$PWD" --version=<commit>
+bash ~/desplegar.sh actualizar --proyecto="$PWD" --version=<commit>
+```
+
+Se conserva la compilación antigua hasta que la nueva está lista, y vuelve si hay
+que dar marcha atrás.
+
+**Si la carpeta del dominio está separada del proyecto**, añade antes
+`APP_PUBLIC_PATH` al `.env`. Sin eso, la versión nueva se publicaría en un sitio y
+la web serviría otro: el script lo detecta y vuelve atrás. El `index.php` hecho a
+mano se respeta. Cuando todo funcione, conviene cambiarlo por el del panel:
+
+```bash
+php artisan panel:publicar --forzar    # guarda una copia del anterior
+```
+
+**Si el proyecto se subió sin Git**, el script no puede volver atrás solo. Haz
+copia de la base de datos, clona el repositorio en una carpeta nueva, copia en ella
+el `.env` y `storage/app`, y ejecuta ahí `desplegar.sh instalar --version=<commit>`:
+con una base de datos que ya tiene contenido, solo aplica las migraciones que
+falten. Cuando funcione, cambia la carpeta del dominio.
+
+---
+
+## Seguridad
+
+`php artisan panel:comprobar` revisa todo esto y dice cómo arreglarlo. Los avisos
+(`!`) no impiden funcionar; los errores (`✗`), sí.
+
+| Qué | Cómo queda |
+|---|---|
+| Cookie de sesión | Con `APP_ENV=production` y `APP_URL` en `https://` viaja siempre cifrada, diga lo que diga el `.env` |
+| HSTS | `SECURITY_HSTS_ENABLED=true` cuando el certificado se renueve solo. Incluye los subdominios del panel |
+| Política de contenido (CSP) | En **observación**: no bloquea nada |
+| Archivos privados | `panel:comprobar --web` intenta descargarlos |
+
+### Activar la política de contenido
+
+Limita de dónde puede cargar cosas el panel. Al principio solo observa
+(`SECURITY_CSP=report-only`). Para activarla en una instalación:
+
+1. Usa el panel unos días: el editor, la biblioteca y la vista previa.
+2. Mira la consola del navegador (F12). No debe haber avisos de
+   *Content-Security-Policy*.
+3. Pon `SECURITY_CSP=enforce` y ejecuta `php artisan config:cache`.
+
+Para volver atrás, lo mismo con `report-only`.
+
+### Servidores con nginx
+
+nginx no lee los `.htaccess`. Si sirve él la web, sin Apache detrás, la
+configuración del dominio debe enviar a `index.php` lo que no exista, negar los
+archivos ocultos (salvo `.well-known`) y no ejecutar PHP bajo `/storage/`.
 
 ---
 
 ## Casos particulares
 
-### Si la raíz no se puede cambiar
+### No se pueden crear enlaces simbólicos
 
-Algunos alojamientos fijan la carpeta del subdominio y no dejan apuntarla a
-`public/`. Entonces:
-
-1. Sube el proyecto a `~/paneles/tucliente` (fuera de la carpeta pública).
-2. Copia el contenido de `public/` a la carpeta del subdominio.
-3. Edita el `index.php` que has copiado y corrige las dos rutas:
-
-```php
-require __DIR__.'/../../paneles/tucliente/vendor/autoload.php';
-
-$app = require_once __DIR__.'/../../paneles/tucliente/bootstrap/app.php';
-```
-
-4. Sube también el `.htaccess` de `public/`.
-
-**No dejes el proyecto dentro de la carpeta pública** y te ahorras esto.
-
-### Si no se pueden crear enlaces
-
-`php artisan storage:link` necesita enlaces simbólicos, y algunos compartidos
-los tienen capados. Prueba a crearlo a mano:
-
-```bash
-ln -s ~/paneles/tucliente/storage/app/public ~/paneles/tucliente/public/storage
-```
-
-Si tampoco, cambia dónde se guardan los archivos para que caigan ya dentro de
-`public/`:
+`panel:publicar` avisa. Antes de subir la primera imagen, pon en el `.env`:
 
 ```dotenv
 MEDIA_DISK=public_directo
 ```
 
-y añade el disco en `config/filesystems.php`:
+Los archivos se guardarán directamente en la carpeta pública. Con imágenes ya
+subidas, muévelas de `storage/app/public/` a `storage/` dentro de la carpeta
+pública **y** cambia la columna `disk` de la tabla `media`.
 
-```php
-'public_directo' => [
-    'driver' => 'local',
-    'root' => public_path('storage'),
-    'url' => env('APP_URL').'/storage',
-    'visibility' => 'public',
-    'throw' => false,
-],
+### No hay memoria para compilar
+
+Si el proceso termina con «Killed», compila en otra máquina con el mismo commit,
+súbelo y publícalo:
+
+```bash
+php artisan panel:publicar --compilacion=<carpeta subida>
 ```
-
-Menos limpio, pero funciona. **No copies los archivos a mano**: se quedan
-desactualizados en cuanto se sube una imagen nueva.
 
 ### Sin acceso SSH
 
-Se puede, pero es incómodo. Necesitas ejecutar comandos de Artisan y no vas a
-poder. Opciones, de mejor a peor:
-
-1. **Terminal del panel del alojamiento** (cPanel y Plesk suelen traerla).
-2. **Cambiar de plan**: casi todos tienen SSH en el nivel siguiente.
-3. Ejecutar las migraciones desde tu máquina apuntando a la base de datos
-   remota, si el alojamiento admite conexiones externas.
-
-No inventes una ruta web que ejecute Artisan: acabaría siendo una puerta abierta.
-
----
-
-## Actualizar una instalación
-
-```bash
-cd ~/paneles/tucliente
-php artisan down                    # avisa a quien esté dentro
-
-git pull
-composer install --no-dev --optimize-autoloader
-php artisan migrate --force
-
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
-
-php artisan up
-php artisan panel:comprobar
-```
-
-Sube antes `public/build` recompilado desde tu máquina.
-
-**Haz copia de la base de datos antes de migrar.** Siempre.
+No se puede instalar así. Usa la terminal del panel del alojamiento, si la trae, o
+cambia de plan. **No inventes una ruta web que ejecute Artisan**: acabaría siendo
+una puerta abierta.
 
 ---
 
 ## Copias de seguridad
 
-Dos cosas que respaldar:
+Las del script sirven para deshacer una actualización; no sustituyen a las
+habituales, que deben guardarse **fuera del servidor**:
 
-| Qué | Dónde | Cada cuánto |
-|---|---|---|
-| Base de datos | La copia del panel del alojamiento, o `mysqldump` | Diaria |
-| `storage/app/public` | Las imágenes de la biblioteca | Semanal |
+| Qué | Cada cuánto |
+|---|---|
+| Base de datos | Diaria |
+| `storage/app/public`, con las imágenes | Semanal |
+| `.env` | Cuando cambie |
 
-```bash
-mysqldump -u tucliente_blog -p tucliente_blog | gzip > copia-$(date +%F).sql.gz
-```
-
-Lo demás está en el repositorio y se recupera de ahí.
-
-> Comprueba alguna vez que la copia **se puede restaurar**. Una copia que nunca
-> se ha probado no es una copia.
+> Comprueba alguna vez que la copia **se puede restaurar**.
 
 ---
 
 ## Si algo va mal
 
-**Página en blanco.** `APP_DEBUG` está en `false`, así que el error está en
-`storage/logs/laravel.log`. Míralo ahí antes de tocar nada.
+**Empieza por `php artisan panel:comprobar --web`.** Casi todo lo de abajo lo dice
+él.
 
-**«500» después de actualizar.** Casi siempre la caché de configuración vieja:
-
-```bash
-php artisan config:clear && php artisan config:cache
-```
-
-**Las imágenes no se ven.** Falta `public/storage`. Lo dice
-`php artisan panel:comprobar`.
-
-**Las fechas están desplazadas.** `DB_TIMEZONE` no coincide con `APP_TIMEZONE`.
-Lo dice la comprobación, en «Hora».
-
-**La web pública no recibe nada.** Mira el probador de **Conexión web**: dice si
-el problema está aquí o en la integración. Comprueba también que la clave no
-esté revocada.
+| Síntoma | Causa y solución |
+|---|---|
+| Página en blanco o sin estilos | Falta la compilación o no está publicada: `php artisan panel:publicar` |
+| Error 500 | `storage/logs/laravel.log`. Tras cambiar el `.env`, `php artisan config:cache` |
+| No se ven las imágenes | Falta el enlace `storage`, o lleva a otra carpeta |
+| Sale la página del alojamiento | Hay un `index.html` en la carpeta del dominio: bórralo |
+| No se puede entrar: vuelve siempre al acceso | Se accede por `http://`. Activa el certificado y la redirección a `https://` |
+| Fechas desplazadas | `DB_TIMEZONE` no coincide con la de la aplicación |
+| La actualización vuelve atrás sola | El motivo está en `storage/despliegues/<id>/registro.log` |
+| «Ya hay otro despliegue en marcha» | Lo hay, o se cortó. El mensaje dice qué carpeta borrar |
+| La web pública no recibe nada | El probador de **Conexión web**. Comprueba que la clave no esté revocada |

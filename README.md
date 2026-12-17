@@ -28,7 +28,7 @@ API REST versionada.
 | Documento | Para quién |
 |---|---|
 | Este README | Quien mantiene el código |
-| [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md) | Quien instala el panel en un cliente |
+| [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md) | Quien instala o actualiza el panel en un cliente |
 | [docs/API-BLOG.md](docs/API-BLOG.md) | Quien construye la web pública |
 | [docs/MANUAL.md](docs/MANUAL.md) | El cliente que va a escribir |
 | [docs/MODULARIZAR.md](docs/MODULARIZAR.md) | Quien convierta esto en una plataforma modular |
@@ -90,7 +90,7 @@ desde la dirección anterior.
 
 - PHP **8.3+** con `pdo_mysql`, `gd`, `exif`, `fileinfo`, `intl`, `mbstring`, `zip`
 - Composer 2
-- Node.js 24 LTS recomendado (mínimo 22.12) y npm 10+
+- Node.js 24 LTS recomendado (mínimo 22.12; la versión probada está en `.nvmrc`) y npm 10+
 - MySQL 8+ / MariaDB
 
 ## Stack
@@ -98,7 +98,7 @@ desde la dirección anterior.
 | Componente | Versión |
 |---|---|
 | Laravel | 13 |
-| Inertia (servidor / cliente) | 3.1 / 3.6 |
+| Inertia (servidor y cliente) | 3 |
 | React | 19 |
 | TypeScript | 5.9 (modo estricto) |
 | Vite | 8 |
@@ -110,7 +110,7 @@ desde la dirección anterior.
 
 ```bash
 composer install
-npm install
+npm ci
 
 cp .env.example .env
 php artisan key:generate
@@ -140,11 +140,14 @@ ejecuta `php artisan db:seed`.
 | `npm run dev` | Servidor de Vite con recarga en caliente |
 | `npm run build` | Comprueba los tipos y compila los assets |
 | `npm run types` | Solo comprobación de tipos (`tsc --noEmit`) |
+| `npm test` | Pruebas del editor |
 | `./vendor/bin/pest` | Pruebas automatizadas |
 | `./vendor/bin/phpstan analyse` | Análisis estático (nivel 6) |
 | `./vendor/bin/pint` | Formato del código PHP |
 | `php artisan panel:instalar` | Prepara una instalación nueva de principio a fin |
-| `php artisan panel:comprobar` | Revisa que el entorno esté listo para atender público |
+| `php artisan panel:comprobar` | Revisa que el entorno esté listo. `--web` lo comprueba además desde fuera; `--despliegue`, solo lo imprescindible |
+| `php artisan panel:publicar` | Lleva los archivos públicos y la compilación a la carpeta del dominio |
+| `bash scripts/desplegar.sh` | Instala, actualiza o deshace una actualización en un servidor |
 | `php artisan panel:crear-superadmin` | Alta de un superadministrador |
 | `php artisan api:documentar --openapi` | Regenera la documentación de la API en `docs/` |
 | `php artisan panel:limpiar-registros` | Borra los registros de auditoría antiguos |
@@ -182,18 +185,38 @@ El procedimiento completo está en **[docs/DESPLIEGUE.md](docs/DESPLIEGUE.md)**:
 subdominio, base de datos, `.env`, cron, copias de seguridad y qué hacer cuando
 el alojamiento no deja cambiar la carpeta raíz o no admite enlaces simbólicos.
 
-Dos comandos hacen el trabajo repetitivo:
+El trabajo repetitivo lo hacen un script y un comando:
 
 ```bash
-php artisan panel:instalar     # clave, migraciones, roles, enlace, superadmin y caché
-php artisan panel:comprobar    # ¿está lista para atender público?
+bash scripts/desplegar.sh actualizar --version=<etiqueta>   # con copias y vuelta atrás
+php artisan panel:comprobar --web                           # ¿está lista para atender público?
 ```
+
+### La compilación no está en el repositorio
+
+`public/build` se genera en cada despliegue, con Node y en el propio servidor. Ni
+se versiona ni hace falta para las pruebas, que no dependen de ella.
+
+`composer install` y `npm run build` bastan para trabajar en local. En un servidor
+**no se hace `git pull`**: lo explica [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
+
+### La carpeta pública puede estar fuera
+
+Con `APP_PUBLIC_PATH` el panel se sirve desde una carpeta que no es `public/`, como
+la `public_html` de HestiaCP, y el código se queda donde no se puede descargar.
+`public_path()`, Vite, el enlace `storage` y todos los comandos la respetan, también
+con la configuración en caché. La lógica está en
+[PublicDirectory](app/Support/Installation/PublicDirectory.php) y
+[PublicFiles](app/Support/Installation/PublicFiles.php).
+
+### Comprobar la instalación
 
 `panel:comprobar` es la lista de comprobación convertida en código: PHP y sus
 extensiones, memoria disponible, `APP_ENV` y `APP_DEBUG`, que `APP_URL` no sea
 local, conexión y **hora** de la base de datos, migraciones pendientes,
-permisos de escritura, el enlace `public/storage`, que el correo se envíe de
-verdad, que la API exija clave y que haya un superadministrador activo. Cada
+permisos de escritura, el enlace `public/storage`, la carpeta pública, la
+compilación del frontend, las cookies, la política de contenido, que el correo se
+envíe de verdad, que la API exija clave y que haya un superadministrador activo. Cada
 problema sale con la solución al lado, y el comando termina con error mientras
 quede algo por resolver.
 
@@ -270,8 +293,8 @@ lang/es/                mensajes de validación y autenticación
   y limitación adicional por ruta.
 - Regeneración del identificador de sesión tras el acceso e invalidación completa
   al cerrar sesión.
-- Cookies `HttpOnly`, `SameSite=Lax` y sesión cifrada; `Secure` activable por
-  entorno.
+- Cookies `HttpOnly`, `SameSite=Lax` y sesión cifrada; `Secure` siempre en
+  producción con HTTPS, y activable en otros entornos.
 - Mensaje de error genérico e igual tiempo de respuesta exista o no la cuenta,
   para impedir la enumeración de usuarios.
 - Cuentas suspendidas o sin activar bloqueadas al acceder y también durante una
