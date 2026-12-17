@@ -110,4 +110,28 @@ return [
         'prune_on_request' => (bool) env('LOGS_PRUNE_ON_REQUEST', true),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Política de contenido (Content-Security-Policy)
+    |--------------------------------------------------------------------------
+    |
+    | De dónde puede cargar scripts, estilos, imágenes y vídeos una página del
+    | panel. La política se arma en App\Support\ContentSecurityPolicy.
+    |
+    |   report-only  El navegador apunta en su consola lo que bloquearía, pero no
+    |                bloquea nada. Es el modo inicial.
+    |   enforce      Lo bloquea. Actívalo en una instalación después de usarla un
+    |                tiempo sin que la consola apunte nada.
+    |   off          Sin política.
+    |
+    | `report_uri` es una dirección opcional a la que el navegador envía los
+    | avisos. El panel no trae ninguna: haría falta un servicio aparte.
+    |
+    */
+
+    'csp' => [
+        'mode' => env('SECURITY_CSP', 'report-only'),
+        'report_uri' => env('SECURITY_CSP_REPORT_URI'),
+    ],
+
 ];

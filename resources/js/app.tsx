@@ -4,6 +4,7 @@ import axios from 'axios'
 import { createInertiaApp } from '@inertiajs/react'
 import { createRoot } from 'react-dom/client'
 import type { ComponentType } from 'react'
+import { cspNonce } from '@/lib/cspNonce'
 
 // Peticiones sueltas (guardado automático): Laravel debe reconocerlas como
 // asíncronas y recibir el token CSRF de la cookie.
@@ -55,6 +56,9 @@ void createInertiaApp({
     setup({ el, App, props }) {
         createRoot(el).render(<App {...props} />)
     },
+
+    // Para los estilos que Inertia añade al vuelo (barra de progreso).
+    nonce: cspNonce(),
 
     progress: {
         color: '#487FFF', // primary-600 de la plantilla

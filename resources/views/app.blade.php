@@ -4,13 +4,15 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    {{-- Marca de un solo uso para la política de contenido. --}}
+    <meta property="csp-nonce" nonce="{{ Vite::cspNonce() }}">
     <title inertia>{{ config('app.name') }}</title>
     {{-- El favicon sale de Configuración; `AppServiceProvider` lo resuelve y
          cae en el de la plantilla cuando no se ha subido ninguno. --}}
     <link rel="icon" type="image/png" href="{{ $panelFavicon }}">
 
     {{-- Evita el parpadeo de tema claro antes de que React monte. --}}
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         (function () {
             try {
                 var stored = localStorage.getItem('color-theme');
@@ -22,7 +24,7 @@
         })();
     </script>
 
-    @routes
+    @routes(nonce: Vite::cspNonce())
     @viteReactRefresh
     @vite(['resources/scss/app.scss', 'resources/js/app.tsx'])
     @inertiaHead

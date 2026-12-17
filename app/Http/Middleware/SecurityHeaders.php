@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Support\ContentSecurityPolicy;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -18,6 +19,8 @@ class SecurityHeaders
      */
     public function handle(Request $request, Closure $next): Response
     {
+        ContentSecurityPolicy::prepare();
+
         $response = $next($request);
 
         /** @var array<string, string> $headers */
@@ -28,6 +31,8 @@ class SecurityHeaders
                 $response->headers->set($name, $value);
             }
         }
+
+        ContentSecurityPolicy::apply($response);
 
         if (config('security.hsts.enabled') && $request->isSecure()) {
             $value = 'max-age='.config('security.hsts.max_age');

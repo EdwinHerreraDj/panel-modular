@@ -3,6 +3,7 @@ import { useId, useMemo, useState } from 'react'
 import FieldError from '@/Components/UI/FieldError'
 import Modal from '@/Components/UI/Modal'
 import TextField from '@/Components/UI/TextField'
+import { cspNonce } from '@/lib/cspNonce'
 import { contentSize } from './contentSize'
 import { editorExtensions } from './extensions'
 
@@ -52,6 +53,7 @@ export default function RichTextEditor({
     const editor = useEditor({
         extensions: editorExtensions(placeholder),
         content: value,
+        injectNonce: cspNonce(),
         onUpdate: ({ editor: instance }) => onChange(instance.getHTML()),
         editorProps: {
             attributes: {

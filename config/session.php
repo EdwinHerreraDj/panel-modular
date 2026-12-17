@@ -169,7 +169,12 @@ return [
     |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE'),
+    // En producción el panel genera todas sus direcciones con https, así que la
+    // cookie no puede viajar por otro sitio: se marca como segura aunque el .env
+    // diga lo contrario. Fuera de ahí manda la variable.
+    'secure' => env('APP_ENV') === 'production' && str_starts_with((string) env('APP_URL'), 'https://')
+        ? true
+        : env('SESSION_SECURE_COOKIE'),
 
     /*
     |--------------------------------------------------------------------------
