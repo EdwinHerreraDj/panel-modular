@@ -37,6 +37,7 @@ class RedirectController extends Controller
             ->resolvable()
             ->with('redirectable')
             ->latest('created_at')
+            ->latest('id')
             ->paginate(25)
             ->withQueryString()
             ->through(fn (Redirect $redirect): array => [

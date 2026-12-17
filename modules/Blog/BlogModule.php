@@ -602,6 +602,7 @@ class BlogModule extends BaseModule
         $articles = Article::query()
             ->public()
             ->orderByDesc('published_at')
+            ->orderByDesc('id')
             ->get(['slug', 'updated_at', 'published_at', 'is_indexable']);
 
         return [

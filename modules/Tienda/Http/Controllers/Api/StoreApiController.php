@@ -47,6 +47,7 @@ class StoreApiController extends Controller
             ->running()
             ->with('categories:id,slug,name')
             ->orderBy('ends_at')
+            ->orderBy('id')
             ->get()
             ->map(fn (Promotion $promotion): array => array_filter([
                 'id' => $promotion->id,

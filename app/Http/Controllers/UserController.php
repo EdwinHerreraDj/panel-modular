@@ -64,6 +64,7 @@ class UserController extends Controller
             )
             ->when($filters['trashed'], fn ($query) => $query->onlyTrashed())
             ->orderBy($filters['sort'], $filters['direction'])
+            ->orderBy('id')
             ->paginate(15)
             ->withQueryString()
             ->through(fn (User $user): array => $this->toListItem($request, $user));

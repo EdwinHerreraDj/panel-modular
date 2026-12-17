@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use App\Models\ApiKey;
 use App\Modules\ModuleRegistry;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 pest()->extend(TestCase::class)
@@ -123,4 +125,36 @@ function apiKeyHeaders(array $origins = []): array
     ['key' => $key, 'plain' => $plain] = ApiKey::generate('Web de pruebas', $origins);
 
     return [[(string) config('api.header') => $plain], $key];
+}
+
+/**
+ * Orden de las consultas por páginas que lanza una pantalla.
+ *
+ * Con un orden que admite empates la base de datos puede repetir una fila en
+ * dos páginas y no enseñar otra. No siempre lo hace, así que comparar páginas no
+ * basta para detectarlo: se mira que la última columna del orden sea la clave.
+ *
+ * @return list<string>
+ */
+function paginatedOrders(Closure $visit): array
+{
+    $orders = [];
+
+    DB::listen(function (QueryExecuted $query) use (&$orders): void {
+        if (preg_match('/ order by (.+) limit \d+ offset \d+$/', $query->sql, $matches) === 1) {
+            $orders[] = $matches[1];
+        }
+    });
+
+    $visit();
+
+    return $orders;
+}
+
+/**
+ * Comprueba que una pantalla pagina y que no deja empates sin resolver.
+ */
+function expectStablePagination(Closure $visit): void
+{
+    expect(paginatedOrders($visit))->not->toBeEmpty()->each->toMatch('/`id` (asc|desc)$/');
 }

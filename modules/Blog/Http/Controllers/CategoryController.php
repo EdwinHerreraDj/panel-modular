@@ -42,6 +42,7 @@ class CategoryController extends Controller
             ->when($filters['trashed'], fn ($query) => $query->onlyTrashed())
             ->orderBy($filters['sort'], $filters['direction'])
             ->orderBy('name')
+            ->orderBy('id')
             ->paginate(20)
             ->withQueryString()
             ->through(fn (Category $category): array => $this->toListItem($request, $category));

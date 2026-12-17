@@ -44,6 +44,7 @@ class TagController extends Controller
             ->search($filters['search'])
             ->when($filters['trashed'], fn ($query) => $query->onlyTrashed())
             ->orderBy($filters['sort'], $filters['direction'])
+            ->orderBy('id')
             ->paginate(30)
             ->withQueryString()
             ->through(fn (Tag $tag): array => $this->toListItem($request, $tag));

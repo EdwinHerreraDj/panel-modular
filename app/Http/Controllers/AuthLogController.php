@@ -42,6 +42,7 @@ class AuthLogController extends Controller
         $logs = $this->query($filters)
             ->with('user:id,name,email')
             ->latest('created_at')
+            ->latest('id')
             ->paginate(25)
             ->withQueryString()
             ->through(fn (AuthLog $log): array => [

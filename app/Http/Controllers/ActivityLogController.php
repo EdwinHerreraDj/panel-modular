@@ -35,6 +35,7 @@ class ActivityLogController extends Controller
         $logs = $this->query($filters)
             ->with('user:id,name')
             ->latest('created_at')
+            ->latest('id')
             ->paginate(25)
             ->withQueryString()
             ->through(fn (ActivityLog $log): array => [

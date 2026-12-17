@@ -43,6 +43,7 @@ class PromotionController extends Controller
             ->withCount(['categories', 'products'])
             ->orderByDesc('is_active')
             ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->paginate(20)
             ->withQueryString()
             ->through(fn (Promotion $promotion): array => [

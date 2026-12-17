@@ -75,6 +75,7 @@ class ProductController extends Controller
             ->when($filters['trashed'], fn ($query) => $query->onlyTrashed())
             ->orderBy($filters['sort'], $filters['direction'])
             ->orderBy('name')
+            ->orderBy('id')
             ->paginate(20)
             ->withQueryString()
             ->through(fn (Product $product): array => $this->toListItem($request, $product, $tree));

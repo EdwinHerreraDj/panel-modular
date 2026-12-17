@@ -29,6 +29,7 @@ class MediaPickerController extends Controller
         $media = Media::query()
             ->search(trim((string) $request->string('search')))
             ->latest()
+            ->latest('id')
             ->paginate(24, ['*'], 'page', max(1, $request->integer('page', 1)));
 
         return response()->json([

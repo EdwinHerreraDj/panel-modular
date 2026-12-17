@@ -58,6 +58,7 @@ class MediaController extends Controller
             ->when($filters['extra'] === 'used', fn ($query) => $query->has('usages'))
             ->when($filters['trashed'], fn ($query) => $query->onlyTrashed())
             ->orderBy($filters['sort'], $filters['direction'])
+            ->orderByDesc('id')
             ->paginate(24)
             ->withQueryString()
             ->through(fn (Media $item): array => $this->toListItem($request, $item));

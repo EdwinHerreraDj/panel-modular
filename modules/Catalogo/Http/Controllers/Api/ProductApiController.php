@@ -26,6 +26,7 @@ class ProductApiController extends Controller
             ->search($request->string('buscar')->toString())
             ->orderBy('position')
             ->orderBy('name')
+            ->orderBy('id')
             ->paginate($perPage, ['*'], 'pagina', ApiPage::current($request));
 
         return response()->json([

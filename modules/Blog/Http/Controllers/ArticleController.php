@@ -70,6 +70,7 @@ class ArticleController extends Controller
             ->when($filters['mine'] && $user !== null, fn ($query) => $query->where('author_id', $user?->getKey()))
             ->when($filters['trashed'], fn ($query) => $query->onlyTrashed())
             ->orderBy($filters['sort'], $filters['direction'])
+            ->orderByDesc('id')
             ->paginate(15)
             ->withQueryString()
             ->through(fn (Article $article): array => $this->toListItem($request, $article));

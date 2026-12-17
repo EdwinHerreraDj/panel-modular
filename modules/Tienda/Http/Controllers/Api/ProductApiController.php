@@ -94,6 +94,7 @@ class ProductApiController extends Controller
             ->where('category_id', $product->category_id)
             ->orderByDesc('is_featured')
             ->orderBy('position')
+            ->orderBy('id')
             ->limit(4)
             ->get()
             ->all();

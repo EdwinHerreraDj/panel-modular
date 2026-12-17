@@ -59,6 +59,7 @@ class StockController extends Controller
             ->when($filters['extra'] === 'out_of_stock', fn ($query) => $query->outOfStock())
             ->orderBy($filters['sort'], $filters['direction'])
             ->orderBy('name')
+            ->orderBy('id')
             ->paginate(25)
             ->withQueryString()
             ->through(fn (Product $product): array => [

@@ -51,6 +51,9 @@ class ArticleApiController extends Controller
             )
             ->orderByDesc('position')
             ->orderByDesc('published_at')
+            // Desempate. Con la misma fecha, MySQL no promete ningún orden y un
+            // artículo podía salir en dos páginas mientras otro no salía en ninguna.
+            ->orderByDesc('id')
             ->paginate($perPage, ['*'], 'pagina', ApiPage::current($request));
 
         return response()->json([
