@@ -336,7 +336,11 @@ class EnvironmentReport
             'model_has_permissions' => 'model_type',
         ];
 
-        $known = array_keys(app(ModuleRegistry::class)->morphMap());
+        $registry = app(ModuleRegistry::class);
+
+        // El contenido de un módulo apagado está bien guardado: solo espera a
+        // que se encienda. Lo que se busca son alias que nadie reconoce.
+        $known = [...array_keys($registry->morphMap()), ...array_keys($registry->disabledAliases())];
         $stale = [];
 
         foreach ($columns as $table => $column) {
@@ -367,8 +371,8 @@ class EnvironmentReport
         return [Check::error(
             'Tipos polimórficos',
             count($stale).' valor(es) sin convertir: '.implode(', ', array_slice($stale, 0, 3)),
-            'Falta una migración que traduzca esos valores al alias del módulo, o el módulo que los '
-            .'declaraba no está en MODULES_ENABLED. Mira database/migrations/*use_morph_aliases*.',
+            'Falta una migración que traduzca esos valores al alias del módulo, o la carpeta del módulo '
+            .'que los declaraba ya no está en modules/. Mira database/migrations/*use_morph_aliases*.',
         )];
     }
 

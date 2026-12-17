@@ -260,6 +260,36 @@ it('avisa también de las tablas de roles y permisos', function (): void {
     expect(check(app(EnvironmentReport::class)->run(), 'Tipos polimórficos')->isError())->toBeTrue();
 });
 
+it('no confunde el contenido de un módulo desactivado con un error', function (string $module, string $alias): void {
+    requiresModule($module);
+    productionEnvironment();
+
+    DB::table('activity_logs')->insert([
+        'user_id' => null,
+        'subject_type' => $alias,
+        'subject_id' => 1,
+        'event' => 'updated',
+        'description' => 'De cuando estaba encendido',
+        'ip_address' => '10.0.0.1',
+        'created_at' => now(),
+    ]);
+
+    onlyModules([]);
+
+    expect(check(app(EnvironmentReport::class)->run(), 'Tipos polimórficos')->isError())->toBeFalse();
+
+    $this->artisan('panel:comprobar')->assertSuccessful();
+
+    // Un alias que no es de nadie sigue siendo un error, con módulos o sin ellos.
+    DB::table('activity_logs')->update(['subject_type' => 'modulo_borrado']);
+
+    expect(check(app(EnvironmentReport::class)->run(), 'Tipos polimórficos')->message)->toContain('modulo_borrado');
+})->with([
+    'blog' => ['blog', 'blog.article'],
+    'catálogo' => ['catalogo', 'catalogo.product'],
+    'tienda' => ['tienda', 'tienda.promotion'],
+]);
+
 /*
 |--------------------------------------------------------------------------
 | Migraciones pendientes

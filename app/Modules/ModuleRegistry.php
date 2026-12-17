@@ -274,6 +274,27 @@ final class ModuleRegistry
     }
 
     /**
+     * Alias de los módulos que están en el disco pero apagados.
+     *
+     * Sus contenidos siguen en la base de datos y vuelven a funcionar al
+     * encenderlos, así que encontrarse uno de estos alias no es un error.
+     *
+     * @return array<string, string> Alias del tipo => clave del módulo
+     */
+    public function disabledAliases(): array
+    {
+        $aliases = [];
+
+        foreach (array_diff($this->available(), $this->keys()) as $key) {
+            foreach ($this->describe($key)?->contentTypes() ?? [] as $type) {
+                $aliases[$type->alias] = $key;
+            }
+        }
+
+        return $aliases;
+    }
+
+    /**
      * Todo lo que los módulos activos ponen en el panel de inicio, ya ordenado.
      */
     public function dashboard(User $user): DashboardContribution
