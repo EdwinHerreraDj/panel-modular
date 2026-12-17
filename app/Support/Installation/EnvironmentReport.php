@@ -9,6 +9,7 @@ use App\Enums\UserStatus;
 use App\Models\User;
 use App\Modules\ModuleRegistry;
 use App\Support\ApiDocumentation;
+use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -183,15 +184,7 @@ class EnvironmentReport
             $checks[] = Check::warning('Hora', 'No se ha podido comprobar la hora de la base de datos');
         }
 
-        $pending = $this->pendingMigrations();
-
-        $checks[] = $pending === 0
-            ? Check::ok('Migraciones', 'Todas aplicadas')
-            : Check::error(
-                'Migraciones',
-                $pending.' sin aplicar',
-                'Ejecuta `php artisan migrate --force`.',
-            );
+        array_push($checks, ...$this->migrations());
 
         foreach (['cache', 'sessions'] as $table) {
             if (! Schema::hasTable($table)) {
@@ -416,16 +409,74 @@ class EnvironmentReport
         return $checks;
     }
 
-    private function pendingMigrations(): int
+    /**
+     * Migraciones sin aplicar, del núcleo y de los módulos.
+     *
+     * Se comparan por nombre y con las mismas carpetas que usa `migrate`. No
+     * sirve contar: la tabla guarda también las de los módulos, así que con
+     * varios activos las cuentas salían siempre y nunca avisaba.
+     *
+     * @return list<Check>
+     */
+    private function migrations(): array
     {
-        if (! Schema::hasTable('migrations')) {
-            return count(glob(database_path('migrations/*.php')) ?: []);
+        /** @var Migrator $migrator */
+        $migrator = app('migrator');
+
+        $applied = $migrator->repositoryExists() ? $migrator->getRepository()->getRan() : [];
+        $pending = $this->pendingIn($migrator, [database_path('migrations'), ...$migrator->paths()], $applied);
+
+        $checks = [$pending === []
+            ? Check::ok('Migraciones', 'Todas aplicadas')
+            : Check::error(
+                'Migraciones',
+                count($pending).' sin aplicar: '.$this->summarize($pending),
+                'Ejecuta `php artisan migrate --force`.',
+            ),
+        ];
+
+        // Un módulo apagado que ya se usó conserva sus tablas. `migrate` no mira
+        // su carpeta, así que tras una actualización pueden quedarse atrás. No
+        // rompe nada mientras siga apagado, pero conviene saberlo. Uno que nunca
+        // se instaló no tiene nada pendiente: no se menciona.
+        $registry = app(ModuleRegistry::class);
+
+        foreach (array_diff($registry->available(), $registry->keys()) as $key) {
+            $path = $registry->path($key, 'Database/Migrations');
+            $files = array_keys($migrator->getMigrationFiles([$path]));
+            $pending = $this->pendingIn($migrator, [$path], $applied);
+
+            if ($pending === [] || count($pending) === count($files)) {
+                continue;
+            }
+
+            $checks[] = Check::warning(
+                'Módulo '.$key,
+                'Está desactivado y le faltan migraciones: '.$this->summarize($pending),
+                'Se aplican solas al activarlo desde el panel. Para hacerlo ya: `php artisan migrate --force --path='
+                .'modules/'.basename(dirname($path, 2)).'/Database/Migrations`.',
+            );
         }
 
-        $applied = DB::table('migrations')->count();
-        $files = count(glob(database_path('migrations/*.php')) ?: []);
+        return $checks;
+    }
 
-        return max(0, $files - $applied);
+    /**
+     * @param  list<string>  $paths
+     * @param  array<int, string>  $applied
+     * @return list<string>
+     */
+    private function pendingIn(Migrator $migrator, array $paths, array $applied): array
+    {
+        return array_values(array_diff(array_keys($migrator->getMigrationFiles($paths)), $applied));
+    }
+
+    /**
+     * @param  list<string>  $names
+     */
+    private function summarize(array $names): string
+    {
+        return implode(', ', array_slice($names, 0, 3)).(count($names) > 3 ? '…' : '');
     }
 
     private function memoryLimitInBytes(): ?int

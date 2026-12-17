@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 use App\Enums\UserStatus;
 use App\Models\User;
+use App\Modules\ModuleRegistry;
 use App\Support\Installation\Check;
 use App\Support\Installation\EnvironmentReport;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -256,4 +258,102 @@ it('avisa también de las tablas de roles y permisos', function (): void {
         ->update(['model_type' => 'App\Models\User']);
 
     expect(check(app(EnvironmentReport::class)->run(), 'Tipos polimórficos')->isError())->toBeTrue();
+});
+
+/*
+|--------------------------------------------------------------------------
+| Migraciones pendientes
+|--------------------------------------------------------------------------
+|
+| Antes se contaban: filas de la tabla contra archivos del núcleo. Con módulos
+| activos sobraban filas y la comprobación salía bien aunque faltaran.
+|
+*/
+
+/**
+ * Finge que unas migraciones todavía no se han aplicado.
+ */
+function forgetMigrations(string $pattern): void
+{
+    expect(DB::table('migrations')->where('migration', 'like', $pattern)->delete())->toBeGreaterThan(0);
+}
+
+/**
+ * Deja solo los módulos indicados, como si los demás estuvieran apagados desde
+ * el arranque: ni el registro ni el migrador saben de ellos.
+ *
+ * @param  list<string>  $keys
+ */
+function onlyModules(array $keys): void
+{
+    config()->set('modules.enabled', $keys);
+    app()->forgetInstance(ModuleRegistry::class);
+
+    $migrator = new Migrator(app('migration.repository'), app('db'), app('files'), app('events'));
+
+    foreach ($keys as $key) {
+        $migrator->path(app(ModuleRegistry::class)->path($key, 'Database/Migrations'));
+    }
+
+    app()->instance('migrator', $migrator);
+}
+
+it('detecta una migración del núcleo sin aplicar aunque haya módulos activos', function (): void {
+    forgetMigrations('%create_module_settings_table');
+
+    $check = check(app(EnvironmentReport::class)->run(), 'Migraciones');
+
+    expect($check->isError())->toBeTrue()
+        ->and($check->message)->toContain('1 sin aplicar')
+        ->and($check->message)->toContain('create_module_settings_table');
+});
+
+it('detecta las migraciones sin aplicar de cada módulo activo', function (string $module, string $migration): void {
+    requiresModule($module);
+    forgetMigrations('%'.$migration);
+
+    $check = check(app(EnvironmentReport::class)->run(), 'Migraciones');
+
+    expect($check->isError())->toBeTrue()
+        ->and($check->message)->toContain($migration);
+
+    $this->artisan('panel:comprobar')->assertFailed();
+})->with([
+    'blog' => ['blog', 'create_article_related_table'],
+    'catálogo' => ['catalogo', 'add_availability_and_sale_price_to_products'],
+    'tienda' => ['tienda', 'create_shop_promotions_table'],
+]);
+
+it('avisa, sin dar error, de un módulo apagado que se quedó a medias', function (): void {
+    requiresModule('tienda');
+    forgetMigrations('%create_shop_promotions_table');
+    onlyModules(['blog']);
+
+    $checks = app(EnvironmentReport::class)->run();
+    $module = check($checks, 'Módulo tienda');
+
+    expect(check($checks, 'Migraciones')->isError())->toBeFalse()
+        ->and($module->isWarning())->toBeTrue()
+        ->and($module->message)->toContain('create_shop_promotions_table')
+        ->and($module->fix)->toContain('modules/Tienda/Database/Migrations');
+});
+
+it('no menciona un módulo que nunca se ha instalado', function (): void {
+    requiresModule('tienda');
+    forgetMigrations('%_create_shop_%');
+    onlyModules(['blog']);
+
+    $checks = app(EnvironmentReport::class)->run();
+
+    expect(check($checks, 'Migraciones')->isError())->toBeFalse()
+        ->and(array_filter($checks, fn (Check $check): bool => $check->name === 'Módulo tienda'))->toBe([]);
+});
+
+it('con todas aplicadas no hay avisos de ningún módulo, activo o no', function (): void {
+    onlyModules([]);
+
+    $checks = app(EnvironmentReport::class)->run();
+
+    expect(check($checks, 'Migraciones')->isError())->toBeFalse()
+        ->and(array_filter($checks, fn (Check $check): bool => str_starts_with($check->name, 'Módulo ')))->toBe([]);
 });
