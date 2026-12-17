@@ -34,6 +34,8 @@ export interface MediaPickerItem {
     thumbnail_url: string
     preview_url: string
     dimensions: string | null
+    width: number | null
+    height: number | null
     size: string
 }
 

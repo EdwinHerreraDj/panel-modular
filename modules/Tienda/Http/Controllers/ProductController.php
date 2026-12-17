@@ -8,7 +8,6 @@ use App\Actions\Media\SyncMediaUsage;
 use App\Actions\RecordActivity;
 use App\Enums\ActivityEvent;
 use App\Http\Controllers\Controller;
-use App\Support\ImageConstraints;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -20,6 +19,7 @@ use Modules\Tienda\Models\ProductImage;
 use Modules\Tienda\Models\ProductOption;
 use Modules\Tienda\Models\ProductVariant;
 use Modules\Tienda\Support\CategoryTree;
+use Modules\Tienda\Support\ImageGuide;
 use Modules\Tienda\Support\Money;
 use Modules\Tienda\Support\TiendaSettings;
 use Modules\Tienda\Support\WhatsApp;
@@ -222,7 +222,7 @@ class ProductController extends Controller
 
         return [
             'categoryOptions' => self::plainOptions($tree),
-            'imageHint' => self::imageHint(),
+            'imageGuide' => ImageGuide::product(),
             'canManageStock' => $request->user()?->can('manageStock', Product::class) ?? false,
             'defaultThreshold' => TiendaSettings::lowStockThreshold(),
             'currency' => TiendaSettings::currency(),
@@ -309,6 +309,9 @@ class ProductController extends Controller
                 'media_id' => $image->media_id,
                 'alt' => $image->alt ?? '',
                 'url' => $image->url('thumbnail'),
+                // Para avisar si la foto no encaja con lo recomendado.
+                'width' => $image->media?->width,
+                'height' => $image->media?->height,
             ])->all(),
             'options' => $product->options->map(fn (ProductOption $option): array => [
                 'name' => $option->name,
@@ -325,16 +328,5 @@ class ProductController extends Controller
                 'media_id' => $variant->media_id,
             ])->all(),
         ];
-    }
-
-    /**
-     * Qué foto conviene subir, con los límites reales de la biblioteca.
-     */
-    private static function imageHint(): string
-    {
-        $largest = max(array_map('intval', array_values((array) config('media.variants', []))) ?: [1400]);
-
-        return "Cuadradas y de al menos {$largest} px de ancho. La primera es la portada. "
-            .ImageConstraints::for('library')->hint().'.';
     }
 }

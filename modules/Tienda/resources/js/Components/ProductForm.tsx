@@ -69,7 +69,7 @@ export default function ProductForm({
     slugUrl,
     whatsappUrl,
     categoryOptions,
-    imageHint,
+    imageGuide,
     canManageStock,
     defaultThreshold,
     currency,
@@ -320,7 +320,7 @@ export default function ProductForm({
                                 }))
                             }
                             errors={errorMap}
-                            hint={imageHint}
+                            guide={imageGuide}
                             productName={data.name}
                         />
                     </TabPanel>

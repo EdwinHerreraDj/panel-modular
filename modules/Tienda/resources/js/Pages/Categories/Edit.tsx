@@ -1,9 +1,11 @@
 import DashboardLayout from '@/Layouts/DashboardLayout'
 import type { SelectOption } from '@/types'
 import CategoryForm, { type CategoryFormValues } from '../../Components/CategoryForm'
+import type { ImageGuide } from '../../types'
 
 interface Props {
     parentOptions: SelectOption[]
+    imageGuide: ImageGuide
     category: CategoryFormValues & {
         id: number
         slug: string
@@ -11,7 +13,7 @@ interface Props {
     }
 }
 
-export default function ShopCategoryEdit({ parentOptions, category }: Props) {
+export default function ShopCategoryEdit({ parentOptions, imageGuide, category }: Props) {
     const { id, slug, is_slug_locked, ...values } = category
 
     return (
@@ -21,6 +23,7 @@ export default function ShopCategoryEdit({ parentOptions, category }: Props) {
             <CategoryForm
                 values={values}
                 parentOptions={parentOptions}
+                imageGuide={imageGuide}
                 method="put"
                 submitUrl={route('tienda.categories.update', id)}
                 submitLabel="Guardar cambios"

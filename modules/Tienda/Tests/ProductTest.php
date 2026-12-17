@@ -223,6 +223,29 @@ it('guarda la galería en orden y registra el uso de cada foto', function (): vo
     ]);
 });
 
+it('dice qué foto conviene subir, con los tamaños reales que sirve la web', function (): void {
+    config(['media.variants.large' => 1600]);
+
+    $this->actingAs($this->editor)
+        ->get(route('tienda.products.create'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('imageGuide.width', 1600)
+            ->where('imageGuide.height', 1600)
+            ->where('imageGuide.hint', fn (string $hint): bool => str_contains($hint, '1600 × 1600 px')));
+});
+
+it('manda las medidas de cada foto para avisar si no encaja', function (): void {
+    $media = Media::factory()->create(['width' => 1600, 'height' => 900]);
+    $product = Product::factory()->create();
+    $product->images()->create(['media_id' => $media->id, 'position' => 0]);
+
+    $this->actingAs($this->editor)
+        ->get(route('tienda.products.edit', $product))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('product.images.0.width', 1600)
+            ->where('product.images.0.height', 900));
+});
+
 it('no deja añadir la misma foto dos veces', function (): void {
     $media = Media::factory()->create();
 

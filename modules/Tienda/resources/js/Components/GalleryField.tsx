@@ -2,14 +2,15 @@ import { useState } from 'react'
 import FieldError from '@/Components/UI/FieldError'
 import MediaPicker from '@/Components/Media/MediaPicker'
 import type { MediaPickerItem } from '@/types'
-import type { GalleryImage } from '../types'
+import type { GalleryImage, ImageGuide } from '../types'
+import ImageFitWarning from './ImageFitWarning'
 
 interface Props {
     images: GalleryImage[]
     onChange: (images: GalleryImage[]) => void
     /** Errores de validación por clave (`images.0.media_id`…). */
     errors: Record<string, string | undefined>
-    hint: string
+    guide: ImageGuide
     /** Nombre del artículo, para proponer el texto alternativo. */
     productName: string
 }
@@ -20,7 +21,7 @@ interface Props {
  * La primera es la portada. Se reordena con flechas y no arrastrando: las
  * flechas funcionan igual con teclado, en móvil y con lector de pantalla.
  */
-export default function GalleryField({ images, onChange, errors, hint, productName }: Props) {
+export default function GalleryField({ images, onChange, errors, guide, productName }: Props) {
     const [pickerOpen, setPickerOpen] = useState(false)
 
     function add(media: MediaPickerItem) {
@@ -36,6 +37,8 @@ export default function GalleryField({ images, onChange, errors, hint, productNa
                 media_id: media.id,
                 alt: media.alt_text ?? productName,
                 url: media.thumbnail_url,
+                width: media.width,
+                height: media.height,
             },
         ])
     }
@@ -91,6 +94,7 @@ export default function GalleryField({ images, onChange, errors, hint, productNa
                                     maxLength={255}
                                     onChange={(e) => updateAlt(index, e.target.value)}
                                 />
+                                <ImageFitWarning width={image.width} height={image.height} guide={guide} />
                                 <FieldError
                                     id={`gallery-error-${image.media_id}`}
                                     message={errors[`images.${index}.media_id`] ?? errors[`images.${index}.alt`]}
@@ -131,7 +135,7 @@ export default function GalleryField({ images, onChange, errors, hint, productNa
                 Añadir foto
             </button>
 
-            <p className="text-secondary-light mb-0 mt-2 text-sm">{hint}</p>
+            <p className="text-secondary-light mb-0 mt-2 text-sm">{guide.hint}</p>
             <FieldError id="gallery-error" message={errors.images} />
 
             <MediaPicker open={pickerOpen} onClose={() => setPickerOpen(false)} onSelect={add} />

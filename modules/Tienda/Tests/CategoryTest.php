@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Models\Media;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Inertia\Testing\AssertableInertia;
@@ -44,6 +45,24 @@ it('enseña el árbol en orden, con la profundidad de cada una', function (): vo
             ->where('categories.1.name', 'Camisetas')
             ->where('categories.1.depth', 1)
             ->where('categories.2.name', 'Hogar'));
+});
+
+it('dice qué imagen conviene y manda las medidas de la que tiene', function (): void {
+    config(['media.variants.medium' => 800]);
+    $media = Media::factory()->create(['width' => 600, 'height' => 600]);
+    $category = Category::factory()->create(['image_media_id' => $media->id]);
+
+    $this->actingAs($this->editor)
+        ->get(route('tienda.categories.edit', $category))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('imageGuide.width', 800)
+            ->where('imageGuide.hint', fn (string $hint): bool => str_contains($hint, '800 × 800 px'))
+            ->where('category.image_width', 600)
+            ->where('category.image_height', 600));
+
+    $this->actingAs($this->editor)
+        ->get(route('tienda.categories.create'))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('imageGuide.height', 800));
 });
 
 it('crea una subcategoría', function (): void {

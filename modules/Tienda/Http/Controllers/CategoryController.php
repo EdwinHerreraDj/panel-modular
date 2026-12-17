@@ -18,6 +18,7 @@ use Modules\Tienda\Http\Requests\CategoryRequest;
 use Modules\Tienda\Models\Category;
 use Modules\Tienda\Models\Product;
 use Modules\Tienda\Support\CategoryTree;
+use Modules\Tienda\Support\ImageGuide;
 
 /**
  * Las categorías de la tienda.
@@ -104,6 +105,7 @@ class CategoryController extends Controller
             'parentOptions' => $this->parentOptions(null),
             'defaultParent' => $parent === null ? '' : (string) $parent->id,
             'nextPosition' => (int) Category::query()->where('parent_id', $parent?->id)->max('position') + 1,
+            'imageGuide' => ImageGuide::category(),
         ]);
     }
 
@@ -133,11 +135,14 @@ class CategoryController extends Controller
                 'description' => $category->description ?? '',
                 'image_media_id' => $category->image_media_id,
                 'image_url' => $category->imageUrl('medium'),
+                'image_width' => $category->image?->width,
+                'image_height' => $category->image?->height,
                 'is_visible' => $category->is_visible,
                 'position' => $category->position,
                 'meta_title' => $category->meta_title ?? '',
                 'meta_description' => $category->meta_description ?? '',
             ],
+            'imageGuide' => ImageGuide::category(),
         ]);
     }
 

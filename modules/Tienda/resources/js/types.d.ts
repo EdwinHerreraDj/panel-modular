@@ -42,6 +42,16 @@ export interface GalleryImage {
     alt: string
     /** Solo para pintar la miniatura; no se envía. */
     url: string | null
+    /** Solo para avisar si no encaja con lo recomendado; no se envían. */
+    width: number | null
+    height: number | null
+}
+
+/** Qué imagen conviene en un sitio; lo calcula el servidor con los tamaños reales. */
+export interface ImageGuide {
+    width: number
+    height: number
+    hint: string
 }
 
 export interface ProductOptionValues {
@@ -87,7 +97,7 @@ export interface ProductFormValues {
 /** Lo que comparten las pantallas de alta y edición. */
 export interface ProductFormOptions {
     categoryOptions: SelectOption[]
-    imageHint: string
+    imageGuide: ImageGuide
     canManageStock: boolean
     defaultThreshold: number
     currency: string

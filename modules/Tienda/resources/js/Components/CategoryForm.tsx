@@ -11,6 +11,8 @@ import SubmitButton from '@/Components/UI/SubmitButton'
 import TextField from '@/Components/UI/TextField'
 import TextareaField from '@/Components/UI/TextareaField'
 import MediaSelectField from '@/Components/Media/MediaSelectField'
+import type { ImageGuide } from '../types'
+import ImageFitWarning from './ImageFitWarning'
 
 export interface CategoryFormValues {
     name: string
@@ -18,6 +20,9 @@ export interface CategoryFormValues {
     description: string
     image_media_id: number | null
     image_url: string | null
+    /** Solo para avisar si no encaja con lo recomendado; no se guardan. */
+    image_width: number | null
+    image_height: number | null
     is_visible: boolean
     position: number
     meta_title: string
@@ -27,6 +32,7 @@ export interface CategoryFormValues {
 interface Props {
     values: CategoryFormValues
     parentOptions: SelectOption[]
+    imageGuide: ImageGuide
     method: 'post' | 'put'
     submitUrl: string
     submitLabel: string
@@ -41,6 +47,7 @@ interface Props {
 export default function CategoryForm({
     values,
     parentOptions,
+    imageGuide,
     method,
     submitUrl,
     submitLabel,
@@ -135,10 +142,16 @@ export default function CategoryForm({
                                     ...current,
                                     image_media_id: media?.id ?? null,
                                     image_url: media?.preview_url ?? null,
+                                    image_width: media?.width ?? null,
+                                    image_height: media?.height ?? null,
                                 }))
                             }
                             error={errors.image_media_id}
+                            hint={imageGuide.hint}
                         />
+                        {data.image_media_id && (
+                            <ImageFitWarning width={data.image_width} height={data.image_height} guide={imageGuide} />
+                        )}
                     </FormSection>
 
                     <FormSection

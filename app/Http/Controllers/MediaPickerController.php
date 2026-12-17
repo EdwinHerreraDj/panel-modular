@@ -70,6 +70,9 @@ class MediaPickerController extends Controller
             'thumbnail_url' => $media->variantUrl('thumbnail'),
             'preview_url' => $media->variantUrl('medium'),
             'dimensions' => $media->width === null ? null : "{$media->width} × {$media->height} px",
+            // En números, para que un formulario pueda avisar si no encaja.
+            'width' => $media->width,
+            'height' => $media->height,
             'size' => $media->humanSize(),
         ];
     }

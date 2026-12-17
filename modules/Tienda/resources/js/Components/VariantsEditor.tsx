@@ -394,6 +394,11 @@ export default function VariantsEditor({
                         pero conserva su historial.
                         {!canManageStock && ' Las unidades solo las cambia quien gestiona el inventario.'}
                     </p>
+                    <p className="text-secondary-light mb-0 text-sm">
+                        {images.length > 0
+                            ? 'La foto de cada variante se elige entre las de la pestaña Fotos, así que sigue sus mismas medidas: cuadrada y grande.'
+                            : 'Para dar una foto propia a cada variante (por ejemplo, una por color), súbelas antes en la pestaña Fotos.'}
+                    </p>
                 </>
             )}
         </div>
