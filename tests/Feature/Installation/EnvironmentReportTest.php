@@ -359,7 +359,7 @@ it('detecta las migraciones sin aplicar de cada módulo activo', function (strin
 it('avisa, sin dar error, de un módulo apagado que se quedó a medias', function (): void {
     requiresModule('tienda');
     forgetMigrations('%create_shop_promotions_table');
-    onlyModules(['blog']);
+    onlyModules([]);
 
     $checks = app(EnvironmentReport::class)->run();
     $module = check($checks, 'Módulo tienda');
@@ -373,7 +373,7 @@ it('avisa, sin dar error, de un módulo apagado que se quedó a medias', functio
 it('no menciona un módulo que nunca se ha instalado', function (): void {
     requiresModule('tienda');
     forgetMigrations('%_create_shop_%');
-    onlyModules(['blog']);
+    onlyModules([]);
 
     $checks = app(EnvironmentReport::class)->run();
 
