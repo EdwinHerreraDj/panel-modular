@@ -132,8 +132,17 @@ export interface MenuGroup {
 
 /** Props compartidas por HandleInertiaRequests con todas las páginas. */
 export interface SharedPageProps {
-    /** `logo` y `logo_dark` a null significan «usa el de la plantilla». */
-    app: { name: string; logo: string | null; logo_dark: string | null }
+    /** Marca del sitio. Una imagen a null significa que no se ha subido. */
+    app: {
+        name: string
+        site_name: string
+        logo: string | null
+        logo_dark: string | null
+        /** El favicon, que hace de marca con el menú plegado. */
+        icon: string | null
+        /** Imagen de media pantalla de las pantallas de acceso. */
+        login_image: string | null
+    }
     auth: { user: AuthUser | null; permissions: string[] }
     menu: MenuGroup[]
     flash: FlashMessages

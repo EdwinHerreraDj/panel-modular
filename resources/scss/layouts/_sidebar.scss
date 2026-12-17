@@ -27,7 +27,7 @@
   @apply inline-block;
 }
 
-.sidebar.active:hover .sidebar-logo img.logo-icon {
+.sidebar.active:hover .sidebar-logo .logo-icon {
   @apply hidden;
 }
 
@@ -55,8 +55,8 @@
   @apply hidden;
 }
 
-.sidebar.active .sidebar-logo img.logo-icon {
-  @apply inline-block;
+.sidebar.active .sidebar-logo .logo-icon {
+  @apply inline-flex;
 }
 
 .sidebar.active .sidebar-menu li a span {
@@ -99,8 +99,12 @@
   @apply block;
 }
 
-.sidebar-logo img.logo-icon {
-  @apply hidden;
+.sidebar-logo .logo-icon {
+  @apply hidden ms-[5px] h-[2.5rem] w-[2.5rem] shrink-0 object-contain;
+}
+
+.sidebar-logo .logo-initial {
+  @apply items-center justify-center rounded-lg bg-primary-600 text-lg font-semibold text-white;
 }
 
 .sidebar-menu-area {

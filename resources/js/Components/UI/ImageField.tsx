@@ -16,6 +16,8 @@ interface ImageFieldProps {
     error?: string | undefined
     /** Fondo oscuro en la vista previa, para logotipos claros. */
     darkPreview?: boolean
+    /** Dónde se usa y con qué medidas queda mejor. */
+    help?: string
 }
 
 /**
@@ -34,6 +36,7 @@ export default function ImageField({
     constraints,
     error,
     darkPreview = false,
+    help,
 }: ImageFieldProps) {
     const id = useId()
     const errorId = `${id}-error`
@@ -106,6 +109,7 @@ export default function ImageField({
                     />
 
                     <p className="text-secondary-light mt-1.5 text-sm">{constraints.hint}</p>
+                    {help && <p className="text-secondary-light mt-1 text-sm">{help}</p>}
 
                     <div className="mt-2 flex flex-wrap gap-3">
                         {file && (

@@ -89,6 +89,16 @@ final readonly class ImageConstraints
     }
 
     /**
+     * Peso máximo, en texto, para los mensajes y la ayuda del formulario.
+     */
+    public function maxSizeLabel(): string
+    {
+        return $this->maxKilobytes >= 1024
+            ? round($this->maxKilobytes / 1024, 1).' MB'
+            : $this->maxKilobytes.' KB';
+    }
+
+    /**
      * Resumen legible de los requisitos, para mostrarlo bajo el campo.
      */
     public function hint(): string
@@ -96,9 +106,7 @@ final readonly class ImageConstraints
         return sprintf(
             '%s · hasta %s · entre %d×%d y %d×%d px',
             $this->formatsLabel(),
-            $this->maxKilobytes >= 1024
-                ? round($this->maxKilobytes / 1024, 1).' MB'
-                : $this->maxKilobytes.' KB',
+            $this->maxSizeLabel(),
             $this->minWidth,
             $this->minHeight,
             $this->maxWidth,

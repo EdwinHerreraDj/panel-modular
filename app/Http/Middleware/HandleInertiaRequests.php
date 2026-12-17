@@ -48,8 +48,11 @@ class HandleInertiaRequests extends Middleware
 
                 return [
                     'name' => config('app.name'),
+                    'site_name' => $settings->site_name,
                     'logo' => $settings->imageUrl($settings->logo_path),
                     'logo_dark' => $settings->imageUrl($settings->logo_dark_path),
+                    'icon' => $settings->imageUrl($settings->favicon_path),
+                    'login_image' => $settings->imageUrl($settings->login_image_path),
                 ];
             },
 

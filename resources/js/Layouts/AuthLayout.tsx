@@ -8,7 +8,10 @@ interface AuthLayoutProps {
     /** Encabezado visible del formulario. */
     heading: string
     description: string
-    /** Ilustración de la columna izquierda (oculta por debajo de `lg`). */
+    /**
+     * Ilustración de la columna izquierda (oculta por debajo de `lg`). Solo se
+     * ve mientras no se haya subido una imagen de acceso en Configuración.
+     */
     illustration: string
     /** Muestra el logotipo sobre el encabezado. */
     showLogo?: boolean
@@ -16,9 +19,9 @@ interface AuthLayoutProps {
 }
 
 /**
- * Estructura de las pantallas de acceso, calcada de sign-in.html /
- * forgot-password.html de la plantilla base: dos columnas, ilustración a la
- * izquierda y formulario centrado a la derecha.
+ * Estructura de las pantallas de acceso: dos mitades, imagen a la izquierda y
+ * formulario centrado a la derecha. La imagen de Configuración llena su mitad
+ * de borde a borde; la ilustración por defecto va centrada y sin recortar.
  */
 export default function AuthLayout({
     title,
@@ -39,19 +42,29 @@ export default function AuthLayout({
             <Head title={title} />
 
             <section className="flex min-h-[100vh] flex-wrap bg-white dark:bg-dark-2">
-                <div className="hidden lg:block lg:w-1/2">
-                    <div className="flex h-full flex-col items-center justify-center">
-                        <img src={illustration} alt="" aria-hidden="true" className="max-w-full" />
-                    </div>
+                <div className="relative hidden lg:block lg:w-1/2">
+                    {/* `lazy` para que un móvil, que no la enseña, no la descargue. */}
+                    {app.login_image ? (
+                        <img
+                            src={app.login_image}
+                            alt=""
+                            loading="lazy"
+                            className="absolute inset-0 h-full w-full object-cover"
+                        />
+                    ) : (
+                        <div className="flex h-full flex-col items-center justify-center">
+                            <img src={illustration} alt="" loading="lazy" className="max-w-full" />
+                        </div>
+                    )}
                 </div>
 
-                <div className="flex flex-col justify-center px-6 py-8 lg:w-1/2">
+                <div className="flex w-full flex-col justify-center px-6 py-8 lg:w-1/2">
                     <div className="mx-auto w-full lg:max-w-[464px]">
                         <div>
                             {showLogo && (
-                                <div className="mb-2.5 max-w-[290px]">
-                                    <img src={logo} alt="" className="dark:hidden" />
-                                    <img src={logoOscuro} alt="" className="hidden dark:block" />
+                                <div className="mb-4 max-w-[290px]">
+                                    <img src={logo} alt="" className="max-h-32 dark:hidden" />
+                                    <img src={logoOscuro} alt="" className="hidden max-h-32 dark:block" />
                                 </div>
                             )}
                             <h4 className="mb-3">{heading}</h4>

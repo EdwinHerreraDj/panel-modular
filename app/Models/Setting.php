@@ -28,6 +28,7 @@ use Illuminate\Support\Facades\Storage;
  * @property string|null $logo_path
  * @property string|null $logo_dark_path
  * @property string|null $favicon_path
+ * @property string|null $login_image_path
  * @property string|null $meta_title
  * @property string|null $meta_description
  * @property string $title_template
@@ -54,6 +55,7 @@ class Setting extends Model
         'logo_path',
         'logo_dark_path',
         'favicon_path',
+        'login_image_path',
         'meta_title',
         'meta_description',
         'title_template',

@@ -78,7 +78,14 @@ export default function Sidebar({ collapsed, mobileOpen, onClose }: SidebarProps
                 <Link href={route('dashboard')} className="sidebar-logo">
                     <img src={logo} alt="Inicio" className="light-logo" />
                     <img src={logoOscuro} alt="Inicio" className="dark-logo" />
-                    <img src="/images/logo-icon.png" alt="Inicio" className="logo-icon" />
+                    {/* Con el menú plegado no cabe el logotipo: el favicon o la inicial del sitio. */}
+                    {app.icon ? (
+                        <img src={app.icon} alt="Inicio" className="logo-icon" />
+                    ) : (
+                        <span className="logo-icon logo-initial" role="img" aria-label="Inicio">
+                            {app.site_name.trim().charAt(0).toUpperCase()}
+                        </span>
+                    )}
                 </Link>
             </div>
 

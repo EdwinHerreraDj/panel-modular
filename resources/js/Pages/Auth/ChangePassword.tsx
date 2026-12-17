@@ -168,12 +168,12 @@ export default function ChangePassword({ forced, passwordPolicy, passwordChanged
                             <img
                                 src={app.logo ?? '/images/logo.png'}
                                 alt={app.name}
-                                className="mx-auto mb-6 dark:hidden"
+                                className="mx-auto mb-6 max-h-32 dark:hidden"
                             />
                             <img
                                 src={app.logo_dark ?? app.logo ?? '/images/logo-light.png'}
                                 alt={app.name}
-                                className="mx-auto mb-6 hidden dark:block"
+                                className="mx-auto mb-6 hidden max-h-32 dark:block"
                             />
                             <span
                                 className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-warning-100 text-2xl text-warning-600 dark:bg-warning-600/20 dark:text-warning-400"

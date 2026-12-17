@@ -82,6 +82,7 @@ class SettingController extends Controller
         'logo' => ['column' => 'logo_path', 'type' => 'logo'],
         'logo_dark' => ['column' => 'logo_dark_path', 'type' => 'logo'],
         'favicon' => ['column' => 'favicon_path', 'type' => 'favicon'],
+        'login_image' => ['column' => 'login_image_path', 'type' => 'login_image'],
         'og_image' => ['column' => 'og_image_path', 'type' => 'og_image'],
     ];
 
@@ -115,12 +116,14 @@ class SettingController extends Controller
                 'logo' => $setting->imageUrl($setting->logo_path),
                 'logo_dark' => $setting->imageUrl($setting->logo_dark_path),
                 'favicon' => $setting->imageUrl($setting->favicon_path),
+                'login_image' => $setting->imageUrl($setting->login_image_path),
                 'og_image' => $setting->imageUrl($setting->og_image_path),
             ],
             'imageConstraints' => [
                 'logo' => ImageConstraints::for('logo')->toArray(),
                 'logo_dark' => ImageConstraints::for('logo')->toArray(),
                 'favicon' => ImageConstraints::for('favicon')->toArray(),
+                'login_image' => ImageConstraints::for('login_image')->toArray(),
                 'og_image' => ImageConstraints::for('og_image')->toArray(),
             ],
             'moduleSettings' => $this->moduleSettings(),

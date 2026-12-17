@@ -7,6 +7,7 @@ use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function (): void {
     $this->seed(RolesAndPermissionsSeeder::class);
@@ -108,13 +109,66 @@ it('rechaza una imagen demasiado grande en dimensiones', function (): void {
         ->assertSessionHasErrors('logo');
 });
 
+it('admite un logotipo cuadrado de 1600×1600', function (): void {
+    $this->actingAs($this->superAdmin)
+        ->post(route('settings.update'), settingsPayload([
+            'logo' => UploadedFile::fake()->image('cuadrado.png', 1600, 1600),
+        ]))
+        ->assertSessionHasNoErrors();
+
+    expect(Setting::query()->firstOrFail()->logo_path)->not->toBeNull();
+});
+
 it('rechaza un archivo que supera el peso permitido', function (): void {
-    $file = UploadedFile::fake()->image('pesado.png', 400, 120)->size(2048);
+    $file = UploadedFile::fake()->image('pesado.png', 400, 120)->size(2049);
 
     $this->actingAs($this->superAdmin)
         ->from(route('settings.edit'))
         ->post(route('settings.update'), settingsPayload(['logo' => $file]))
-        ->assertSessionHasErrors('logo');
+        ->assertSessionHasErrors(['logo' => 'La imagen no puede pesar más de 2 MB.']);
+});
+
+it('enseña en el acceso la imagen subida en la configuración', function (): void {
+    $this->get(route('login'))->assertInertia(fn (Assert $page) => $page->where('app.login_image', null));
+
+    $this->actingAs($this->superAdmin)
+        ->post(route('settings.update'), settingsPayload([
+            'login_image' => UploadedFile::fake()->image('acceso.jpg', 1920, 2160),
+        ]))
+        ->assertSessionHasNoErrors();
+
+    $path = Setting::query()->firstOrFail()->login_image_path;
+
+    Storage::disk('public')->assertExists($path);
+
+    auth()->logout();
+
+    $this->get(route('login'))
+        ->assertInertia(fn (Assert $page) => $page->where('app.login_image', Storage::disk('public')->url($path)));
+});
+
+it('vuelve a la ilustración por defecto al quitar la imagen de acceso', function (): void {
+    $this->actingAs($this->superAdmin)->post(route('settings.update'), settingsPayload([
+        'login_image' => UploadedFile::fake()->image('acceso.jpg', 1920, 2160),
+    ]));
+
+    $path = Setting::query()->firstOrFail()->login_image_path;
+
+    $this->actingAs($this->superAdmin)
+        ->post(route('settings.update'), settingsPayload(['remove_login_image' => true]))
+        ->assertSessionHasNoErrors();
+
+    expect(Setting::query()->firstOrFail()->login_image_path)->toBeNull();
+    Storage::disk('public')->assertMissing($path);
+});
+
+it('rechaza una imagen de acceso que se vería borrosa a media pantalla', function (): void {
+    $this->actingAs($this->superAdmin)
+        ->from(route('settings.edit'))
+        ->post(route('settings.update'), settingsPayload([
+            'login_image' => UploadedFile::fake()->image('acceso.jpg', 600, 600),
+        ]))
+        ->assertSessionHasErrors('login_image');
 });
 
 it('exige que la imagen de Open Graph tenga el tamaño mínimo recomendado', function (): void {

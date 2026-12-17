@@ -45,14 +45,14 @@ interface ModuleSection {
 interface SettingsEditProps {
     settings: SettingsValues
     moduleSettings: ModuleSection[]
-    images: Record<'logo' | 'logo_dark' | 'favicon' | 'og_image', string | null>
-    imageConstraints: Record<'logo' | 'logo_dark' | 'favicon' | 'og_image', ImageConstraint>
+    images: Record<'logo' | 'logo_dark' | 'favicon' | 'login_image' | 'og_image', string | null>
+    imageConstraints: Record<'logo' | 'logo_dark' | 'favicon' | 'login_image' | 'og_image', ImageConstraint>
     localeOptions: SelectOption[]
     timezoneOptions: SelectOption[]
     networkOptions: SelectOption[]
 }
 
-type ImageKey = 'logo' | 'logo_dark' | 'favicon' | 'og_image'
+type ImageKey = 'logo' | 'logo_dark' | 'favicon' | 'login_image' | 'og_image'
 
 /** Campos que pertenecen a cada pestaña, para contar sus errores. */
 const TAB_FIELDS: Record<string, string[]> = {
@@ -65,6 +65,7 @@ const TAB_FIELDS: Record<string, string[]> = {
         'logo',
         'logo_dark',
         'favicon',
+        'login_image',
     ],
     seo: ['meta_title', 'meta_description', 'title_template', 'is_indexable', 'twitter_card', 'og_image'],
     social: ['organization_name', 'social_profiles'],
@@ -108,10 +109,12 @@ export default function SettingsEdit({
         logo: null as File | null,
         logo_dark: null as File | null,
         favicon: null as File | null,
+        login_image: null as File | null,
         og_image: null as File | null,
         remove_logo: false,
         remove_logo_dark: false,
         remove_favicon: false,
+        remove_login_image: false,
         remove_og_image: false,
     })
 
@@ -292,6 +295,14 @@ export default function SettingsEdit({
                                             label="Favicon"
                                             {...imageProps('favicon')}
                                             error={errors.favicon}
+                                            help="Es el icono de la pestaña del navegador y el que se ve al plegar el menú. Cuadrado."
+                                        />
+
+                                        <ImageField
+                                            label="Imagen de la pantalla de acceso"
+                                            {...imageProps('login_image')}
+                                            error={errors.login_image}
+                                            help="En un ordenador ocupa la mitad izquierda de la pantalla. Medida recomendada: 1920×2160 px, en vertical. Deja lo importante en el centro: los bordes se recortan según la pantalla."
                                         />
                                     </div>
                                 </FormSection>

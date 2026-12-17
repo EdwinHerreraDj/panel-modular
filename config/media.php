@@ -47,14 +47,28 @@ return [
             'max_height' => 4000,
         ],
 
+        // Alargado o cuadrado: quien lo muestra limita el alto, no el archivo.
         'logo' => [
             'directory' => 'settings',
             'mimetypes' => ['image/png', 'image/jpeg', 'image/webp'],
-            'max_kilobytes' => 1024,
+            'max_kilobytes' => 2048,
             'min_width' => 32,
             'min_height' => 32,
-            'max_width' => 1600,
-            'max_height' => 600,
+            'max_width' => 2000,
+            'max_height' => 2000,
+        ],
+
+        // Imagen de las pantallas de acceso. En un ordenador llena la mitad
+        // izquierda de la ventana, recortándose lo que sobre, y por eso no se
+        // admite una pequeña: se vería borrosa.
+        'login_image' => [
+            'directory' => 'settings',
+            'mimetypes' => ['image/png', 'image/jpeg', 'image/webp'],
+            'max_kilobytes' => 3072,
+            'min_width' => 800,
+            'min_height' => 800,
+            'max_width' => 4000,
+            'max_height' => 4000,
         ],
 
         'favicon' => [

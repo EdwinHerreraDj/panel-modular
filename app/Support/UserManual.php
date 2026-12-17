@@ -162,7 +162,12 @@ class UserManual
             'permission' => Permission::SettingsManage->value,
             'blocks' => [
                 ['type' => 'text', 'content' => 'Aquí está el nombre del blog, el logotipo, el icono de la '
-                    .'pestaña y los textos que Google y las redes sociales usan por defecto.'],
+                    .'pestaña, la imagen de la pantalla de acceso y los textos que Google y las redes '
+                    .'sociales usan por defecto.'],
+                ['type' => 'text', 'content' => 'El logotipo puede ser alargado o cuadrado, de hasta '
+                    .'2000×2000 píxeles. La imagen de acceso ocupa media pantalla en un ordenador: queda '
+                    .'mejor en vertical, de 1920×2160 píxeles, y con lo importante en el centro, porque los '
+                    .'bordes se recortan según la pantalla.'],
                 ['type' => 'text', 'content' => 'Los datos de SEO de esta pantalla se aplican a todo lo que '
                     .'no tenga los suyos propios. Cada artículo puede sobrescribirlos en su pestaña de SEO, '
                     .'pero no hace falta: si los dejas vacíos se usan el título y el extracto.'],

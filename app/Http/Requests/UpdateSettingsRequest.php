@@ -44,12 +44,14 @@ class UpdateSettingsRequest extends FormRequest
             'logo' => ['nullable', ...ImageConstraints::for('logo')->validationRules()],
             'logo_dark' => ['nullable', ...ImageConstraints::for('logo')->validationRules()],
             'favicon' => ['nullable', ...ImageConstraints::for('favicon')->validationRules()],
+            'login_image' => ['nullable', ...ImageConstraints::for('login_image')->validationRules()],
             'og_image' => ['nullable', ...ImageConstraints::for('og_image')->validationRules()],
 
             // Marcas para borrar una imagen ya guardada.
             'remove_logo' => ['sometimes', 'boolean'],
             'remove_logo_dark' => ['sometimes', 'boolean'],
             'remove_favicon' => ['sometimes', 'boolean'],
+            'remove_login_image' => ['sometimes', 'boolean'],
             'remove_og_image' => ['sometimes', 'boolean'],
 
             // --- SEO -------------------------------------------------------
@@ -77,6 +79,7 @@ class UpdateSettingsRequest extends FormRequest
             'logo' => ImageConstraints::for('logo'),
             'logo_dark' => ImageConstraints::for('logo'),
             'favicon' => ImageConstraints::for('favicon'),
+            'login_image' => ImageConstraints::for('login_image'),
             'og_image' => ImageConstraints::for('og_image'),
         ];
 
@@ -93,6 +96,7 @@ class UpdateSettingsRequest extends FormRequest
         foreach ($formats as $field => $constraints) {
             $messages["{$field}.mimetypes"] = "El archivo debe ser una imagen {$constraints->formatsLabel()}.";
             $messages["{$field}.image"] = 'El archivo debe ser una imagen.';
+            $messages["{$field}.max"] = "La imagen no puede pesar más de {$constraints->maxSizeLabel()}.";
             $messages["{$field}.dimensions"] = sprintf(
                 'Las dimensiones deben estar entre %d×%d y %d×%d píxeles.',
                 $constraints->minWidth,
@@ -164,6 +168,7 @@ class UpdateSettingsRequest extends FormRequest
             'logo' => 'logotipo',
             'logo_dark' => 'logotipo para modo oscuro',
             'favicon' => 'favicon',
+            'login_image' => 'imagen de acceso',
             'og_image' => 'imagen para redes sociales',
             'meta_title' => 'meta título',
             'meta_description' => 'meta descripción',
