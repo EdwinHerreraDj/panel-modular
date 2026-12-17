@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Support\ContentTooLong;
 use App\Support\HtmlSanitizer;
 
 /**
@@ -122,4 +123,115 @@ it('calcula el tiempo de lectura a partir del texto', function (): void {
 it('devuelve cadena vacía si no hay contenido', function (): void {
     expect($this->sanitizer->sanitize(null))->toBe('')
         ->and($this->sanitizer->sanitize('   '))->toBe('');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Contenido largo
+|--------------------------------------------------------------------------
+|
+| Symfony recorta la entrada a 20.000 bytes por defecto y no avisa. Durante un
+| tiempo eso dejó artículos a medias, o vacíos si el corte partía una letra con
+| tilde: estas pruebas están para que no vuelva.
+|
+*/
+
+it('conserva entero un texto largo', function (string $sentence): void {
+    $paragraphs = array_map(
+        fn (int $number): string => "{$sentence} (párrafo {$number})",
+        range(1, 1500),
+    );
+    $html = '<p>'.implode('</p><p>', $paragraphs).'</p>';
+
+    expect(strlen($html))->toBeGreaterThan(60_000);
+
+    $clean = $this->sanitizer->sanitize($html);
+
+    expect($clean)->toBe($html)
+        ->and($this->sanitizer->toPlainText($clean))->toBe(implode(' ', $paragraphs));
+})->with([
+    'texto sencillo' => ['Una frase normal y corriente para rellenar'],
+    'tildes y eñes' => ['El pingüino añoró aquella canción: ¿cuándo volverá?'],
+    'emojis compuestos' => ['Familia 👨‍👩‍👧‍👦, bandera 🇪🇸 y pulgar 👍🏽'],
+    'otros alfabetos' => ['日本語のテキスト и русский текст'],
+]);
+
+it('no parte un carácter multibyte, caiga donde caiga', function (int $offset): void {
+    // El corte antiguo caía en el byte 20.000: se desplaza el texto para que
+    // coincida con cada uno de los cuatro bytes de un emoji.
+    $text = str_repeat('a', $offset).str_repeat('😀', 10_000);
+
+    expect($this->sanitizer->sanitize("<p>{$text}</p>"))->toBe("<p>{$text}</p>");
+})->with([0, 1, 2, 3]);
+
+it('conserva la estructura de un documento largo y complejo', function (): void {
+    $block = '<h2>Sección ñ</h2><p>Texto con <strong>negrita <em>y cursiva</em></strong> y 5 &lt; 7 &amp; más.</p>'
+        .'<ul><li>Uno<ul><li>Dentro</li></ul></li><li>Dos</li></ul>'
+        .'<table><thead><tr><th colspan="2">Cabecera</th></tr></thead><tbody><tr><td>A</td><td>B</td></tr></tbody></table>'
+        .'<blockquote><p>Una cita 🎉</p></blockquote>'
+        .'<p><a href="https://www.ejemplo.es/?a=1&amp;b=2">Enlace</a></p>'
+        .'<img src="/storage/biblioteca/foto.jpg" alt="Una foto">'
+        .'<iframe src="https://www.youtube-nocookie.com/embed/abc"></iframe>'
+        .'<pre><code>if (a &lt; b) { }</code></pre>';
+
+    $clean = $this->sanitizer->sanitize(str_repeat($block, 200).'<p>FIN DEL ARTÍCULO</p>');
+
+    foreach (['<h2>', '<strong>', '<em>', '<table>', '<blockquote>', '<a ', '<img ', '<iframe ', '<pre>'] as $tag) {
+        expect(substr_count($clean, $tag))->toBe(200, $tag);
+    }
+
+    expect(substr_count($clean, '<li>'))->toBe(600)
+        ->and(substr_count($clean, '5 &lt; 7 &amp; más'))->toBe(200)
+        ->and($clean)->toEndWith('<p>FIN DEL ARTÍCULO</p>');
+});
+
+it('sigue quitando lo peligroso más allá de los 20.000 bytes', function (string $attack, array $forbidden): void {
+    $padding = str_repeat('<p>Relleno con eñes.</p>', 2000);
+
+    $clean = $this->sanitizer->sanitize($padding.$attack.'<p>Después</p>');
+
+    expect(strlen($padding))->toBeGreaterThan(20_000)
+        ->and($clean)->toContain('Después');
+
+    foreach ($forbidden as $text) {
+        expect(stripos($clean, $text))->toBeFalse("Se ha colado «{$text}»");
+    }
+})->with([
+    'script' => ['<script>robar()</script>', ['<script', 'robar']],
+    'evento en línea' => ['<img src="/storage/a.jpg" onerror="robar()">', ['onerror', 'robar']],
+    'javascript:' => ['<a href="javascript:robar()">x</a>', ['javascript:', 'robar']],
+    'javascript: con entidades' => ['<a href="java&#115;cript:robar()">x</a>', ['script:', 'robar']],
+    'javascript: con tabulador' => ["<a href=\"java\tscript:robar()\">x</a>", ['robar']],
+    'svg' => ['<svg onload="robar()"><animate attributeName="href" values="javascript:robar()"/></svg>', ['<svg', 'robar']],
+    'iframe ajeno' => ['<iframe src="https://malo.test/"></iframe>', ['<iframe', 'malo.test']],
+    'iframe con srcdoc' => ['<iframe srcdoc="<script>robar()</script>"></iframe>', ['<iframe', 'robar']],
+    'estilos' => ['<p style="background:url(javascript:robar())">x</p>', ['style', 'robar']],
+    'math' => ['<math><mtext><img src=x onerror=robar()></mtext></math>', ['<math', 'onerror', 'robar']],
+]);
+
+it('no vacía el texto por un byte mal codificado', function (): void {
+    $clean = $this->sanitizer->sanitize("<p>Antes \xC3 después</p>");
+
+    expect($clean)->toContain('Antes')
+        ->and($clean)->toContain('después')
+        ->and(mb_check_encoding($clean, 'UTF-8'))->toBeTrue();
+});
+
+it('avisa con un error, y no recorta, al pasar del tope de seguridad', function (): void {
+    config()->set('sanitizer.max_bytes', 100);
+
+    expect(fn (): string => $this->sanitizer->sanitize('<p>'.str_repeat('a', 94).'</p>'))
+        ->toThrow(ContentTooLong::class)
+        ->and($this->sanitizer->sanitize('<p>'.str_repeat('a', 93).'</p>'))->toHaveLength(100);
+});
+
+it('el tope de seguridad deja pasar cualquier cosa que admita el formulario', function (): void {
+    // Cuatro bytes es lo más que ocupa un carácter en UTF-8.
+    expect(config('sanitizer.max_bytes'))->toBeGreaterThanOrEqual(config('sanitizer.max_length') * 4);
+});
+
+it('limpiar dos veces deja lo mismo que limpiar una', function (): void {
+    $once = $this->sanitizer->sanitize(str_repeat('<p>Texto «largo» &amp; con <a href="https://a.es">enlace</a> 🎉</p>', 1000));
+
+    expect($this->sanitizer->sanitize($once))->toBe($once);
 });

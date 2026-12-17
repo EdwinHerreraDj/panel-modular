@@ -77,12 +77,19 @@ return [
     | Longitud máxima del contenido
     |--------------------------------------------------------------------------
     |
-    | Corta el HTML resultante para evitar que una petición enorme llene la
-    | base de datos.
+    | `max_length` son los caracteres que admite el formulario de un artículo. Al
+    | pasarse, quien escribe ve el aviso y no se guarda nada.
+    |
+    | `max_bytes` es el tope de seguridad del sanitizador, para que una petición
+    | enorme no agote la memoria. Tiene que superar con holgura lo que admiten
+    | los formularios (un carácter ocupa hasta cuatro bytes): al alcanzarlo se
+    | lanza un error. **Ninguno de los dos recorta nunca el texto.**
     |
     */
 
     'max_length' => 500_000,
+
+    'max_bytes' => 4_000_000,
 
     /*
     |--------------------------------------------------------------------------

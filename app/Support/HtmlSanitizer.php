@@ -15,21 +15,36 @@ use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
  * El editor del panel produce HTML correcto, pero eso no significa nada: la
  * petición puede venir de cualquier sitio. Se aplica una lista blanca estricta
  * de elementos, atributos y dominios, y se descarta todo lo demás.
+ *
+ * Lo que nunca se hace es recortar por longitud. Cuánto puede ocupar un texto lo
+ * decide la validación de cada formulario, que puede avisar a quien escribe.
  */
 final class HtmlSanitizer
 {
     private static ?SymfonySanitizer $sanitizer = null;
 
+    /**
+     * @throws ContentTooLong si supera el tope de seguridad de `sanitizer.max_bytes`
+     */
     public function sanitize(?string $html): string
     {
         if ($html === null || trim($html) === '') {
             return '';
         }
 
-        $clean = self::sanitizer()->sanitize($html);
-        $clean = $this->removeGuttedElements($clean);
+        $max = (int) config('sanitizer.max_bytes', 4_000_000);
 
-        return mb_substr($clean, 0, (int) config('sanitizer.max_length', 500_000));
+        if (strlen($html) > $max) {
+            throw ContentTooLong::forBytes(strlen($html), $max);
+        }
+
+        // Con un solo byte mal codificado, Symfony devuelve una cadena vacía: se
+        // perdería el texto entero. Se sustituye ese byte y se conserva el resto.
+        if (! mb_check_encoding($html, 'UTF-8')) {
+            $html = mb_scrub($html, 'UTF-8');
+        }
+
+        return $this->removeGuttedElements(self::sanitizer()->sanitize($html));
     }
 
     /**
@@ -132,7 +147,9 @@ final class HtmlSanitizer
             return self::$sanitizer;
         }
 
-        $config = new HtmlSanitizerConfig;
+        // Symfony corta la entrada a 20.000 bytes si no se le dice otra cosa, y lo
+        // hace sin avisar. El tope contra abusos es el nuestro, que lanza un error.
+        $config = (new HtmlSanitizerConfig)->withMaxInputLength(-1);
 
         /** @var array<string, list<string>> $elements */
         $elements = config('sanitizer.allowed_elements', []);

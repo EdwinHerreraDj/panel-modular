@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Tienda\Http\Requests;
 
+use App\Rules\SanitizedHtmlFits;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -39,7 +40,7 @@ class ProductRequest extends FormRequest
             'sku' => ['nullable', 'string', 'max:60', Rule::unique('shop_products', 'sku')->ignore($id)],
             'brand' => ['nullable', 'string', 'max:120'],
             'summary' => ['nullable', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:50000'],
+            'description' => ['bail', 'nullable', 'string', 'max:50000', new SanitizedHtmlFits],
 
             'category_id' => ['nullable', 'integer', Rule::exists('shop_categories', 'id')->whereNull('deleted_at')],
             'category_ids' => ['array', 'max:20'],

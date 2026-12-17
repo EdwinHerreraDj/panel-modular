@@ -433,3 +433,37 @@ it('también lo dice al editar', function (): void {
         ->get(route('products.edit', $product))
         ->assertInertia(fn (AssertableInertia $page) => $page->has('imageHint'));
 });
+
+/*
+|--------------------------------------------------------------------------
+| Descripciones largas
+|--------------------------------------------------------------------------
+|
+| El formulario admite 50.000 caracteres, pero la columna mide bytes: lo que
+| cabe se guarda entero y lo que no, se rechaza con un aviso.
+|
+*/
+
+it('guarda entera una descripción larga', function (): void {
+    $description = '<p>'.implode('</p><p>', array_map(
+        fn (int $number): string => "Característica {$number}: edición única ✨.",
+        range(1, 900),
+    )).'</p>';
+
+    expect(strlen($description))->toBeGreaterThan(40_000);
+
+    $this->actingAs($this->editor)
+        ->post(route('products.store'), productPayload(['description' => $description]))
+        ->assertSessionHasNoErrors();
+
+    expect(Product::query()->firstOrFail()->description)->toBe($description);
+});
+
+it('avisa en lugar de fallar si los caracteres caben pero los bytes no', function (): void {
+    $this->actingAs($this->editor)
+        ->post(route('products.store'), productPayload(['description' => '<p>'.str_repeat('😀', 20_000).'</p>']))
+        ->assertSessionHasErrors('description');
+
+    expect(session('errors')->first('description'))->toContain('descripción')->toContain('63 KB')
+        ->and(Product::query()->exists())->toBeFalse();
+});

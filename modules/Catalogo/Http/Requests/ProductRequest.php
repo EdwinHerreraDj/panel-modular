@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Catalogo\Http\Requests;
 
+use App\Rules\SanitizedHtmlFits;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Modules\Catalogo\Enums\ProductAvailability;
@@ -31,7 +32,7 @@ class ProductRequest extends FormRequest
                 Rule::unique('products', 'reference')->ignore($id)->whereNull('deleted_at'),
             ],
             'summary' => ['nullable', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:50000'],
+            'description' => ['bail', 'nullable', 'string', 'max:50000', new SanitizedHtmlFits],
             // Coma o punto: la gente escribe el precio como le sale.
             'price' => ['nullable', 'numeric', 'min:0', 'max:99999999.99'],
             // Una rebaja que no baja el precio es una errata, no una oferta.
