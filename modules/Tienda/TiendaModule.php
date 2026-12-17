@@ -119,6 +119,7 @@ class TiendaModule extends BaseModule
                 singular: 'Artículo de la tienda',
                 plural: 'Artículos de la tienda',
                 editUrl: fn (int|string $id): string => route('tienda.products.edit', $id),
+                htmlColumns: ['description'],
             ),
             new ContentType(
                 model: Category::class,

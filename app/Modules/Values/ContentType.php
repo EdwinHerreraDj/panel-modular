@@ -27,6 +27,7 @@ final readonly class ContentType
      * @param  string  $alias  Lo que se guarda en las columnas `*_type`
      * @param  (Closure(int|string): string)|null  $editUrl  Pantalla propia, si la tiene
      * @param  (Closure(Model): string)|null  $describe  Etiqueta al listar dónde se usa un archivo
+     * @param  list<string>  $htmlColumns  Columnas con HTML del editor, para poder revisarlas
      */
     public function __construct(
         public string $model,
@@ -35,6 +36,7 @@ final readonly class ContentType
         public string $plural,
         public ?Closure $editUrl = null,
         public ?Closure $describe = null,
+        public array $htmlColumns = [],
     ) {}
 
     /**

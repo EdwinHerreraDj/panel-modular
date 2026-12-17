@@ -148,6 +148,7 @@ ejecuta `php artisan db:seed`.
 | `php artisan panel:crear-superadmin` | Alta de un superadministrador |
 | `php artisan api:documentar --openapi` | Regenera la documentación de la API en `docs/` |
 | `php artisan panel:limpiar-registros` | Borra los registros de auditoría antiguos |
+| `php artisan panel:detectar-recortes` | Busca textos que pudieron guardarse recortados o vacíos (solo lee) |
 | `php artisan panel:manual` | Genera el manual del cliente en `docs/` |
 
 ## Diseño

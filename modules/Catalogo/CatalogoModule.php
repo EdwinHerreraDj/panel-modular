@@ -83,6 +83,7 @@ class CatalogoModule extends BaseModule
                 singular: 'Producto',
                 plural: 'Productos',
                 editUrl: fn (int|string $id): string => route('products.edit', $id),
+                htmlColumns: ['description'],
             ),
         ];
     }

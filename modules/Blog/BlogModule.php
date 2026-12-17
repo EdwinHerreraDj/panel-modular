@@ -310,6 +310,7 @@ class BlogModule extends BaseModule
                 singular: 'Artículo',
                 plural: 'Artículos',
                 editUrl: fn (int|string $id): string => route('articles.edit', $id),
+                htmlColumns: ['content'],
             ),
             new ContentType(
                 model: Category::class,
