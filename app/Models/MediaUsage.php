@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Modules\ModuleRegistry;
-use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -49,19 +49,31 @@ class MediaUsage extends Model
     }
 
     /**
-     * Usos cuyo tipo sigue existiendo en esta instalación.
+     * ¿Se puede saber qué contenido es?
      *
      * Un archivo puede tener registrado un uso de un módulo que ya no está
-     * activo. Resolver esa relación polimórfica intentaría instanciar una clase
-     * inexistente y tumbaría la ficha del archivo, así que esos usos se dejan
-     * fuera al consultar.
-     *
-     * @param  Builder<MediaUsage>  $query
-     * @return Builder<MediaUsage>
+     * activo. Resolver esa relación polimórfica lanza un error, así que hay que
+     * preguntarlo antes.
      */
-    public function scopeResolvable(Builder $query): Builder
+    public function isResolvable(): bool
     {
-        return $query->whereIn('usable_type', array_keys(app(ModuleRegistry::class)->morphMap()));
+        return array_key_exists($this->usable_type, app(ModuleRegistry::class)->morphMap());
+    }
+
+    /**
+     * Carga el contenido de los usos que se pueden resolver, y solo de esos.
+     *
+     * Los demás se quedan en la lista: el archivo sigue en uso aunque el módulo
+     * esté apagado, y quien vaya a borrarlo tiene que verlo.
+     *
+     * @param  Collection<int, MediaUsage>  $usages
+     * @return Collection<int, MediaUsage>
+     */
+    public static function loadUsables(Collection $usages): Collection
+    {
+        $usages->filter(fn (MediaUsage $usage): bool => $usage->isResolvable())->load('usable');
+
+        return $usages;
     }
 
     /**
@@ -72,6 +84,10 @@ class MediaUsage extends Model
      */
     public function describeUsable(): string
     {
+        if (! $this->isResolvable()) {
+            return 'Contenido de un módulo desactivado';
+        }
+
         $usable = $this->usable;
 
         if ($usable === null) {

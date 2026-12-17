@@ -58,10 +58,27 @@ final readonly class ContentType
             return ($this->describe)($record);
         }
 
-        $name = $record->getAttribute('title') ?? $record->getAttribute('name');
+        $name = $this->nameOf($record);
 
-        return is_string($name) && $name !== ''
-            ? $this->singular.': '.$name
-            : $this->singular;
+        return $name === '' ? $this->singular : $this->singular.': '.$name;
+    }
+
+    /**
+     * Título o nombre del registro, sin el tipo delante.
+     *
+     * Se comprueba antes que el atributo existe: fuera de producción, pedir
+     * `title` a un modelo que solo tiene `name` lanza un error.
+     */
+    public function nameOf(Model $record): string
+    {
+        foreach (['title', 'name'] as $attribute) {
+            $name = $record->hasAttribute($attribute) ? $record->getAttribute($attribute) : null;
+
+            if (is_string($name) && $name !== '') {
+                return $name;
+            }
+        }
+
+        return '';
     }
 }

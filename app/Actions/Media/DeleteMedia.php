@@ -28,7 +28,7 @@ final class DeleteMedia
      */
     public function handle(Media $media): void
     {
-        $usages = $media->usages()->with('usable')->get();
+        $usages = MediaUsage::loadUsables($media->usages()->get());
 
         if ($usages->isNotEmpty()) {
             throw ValidationException::withMessages([

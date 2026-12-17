@@ -102,10 +102,8 @@ class MediaController extends Controller
     {
         $this->authorize('view', $media);
 
-        $media->load([
-            'usages' => fn ($query) => $query->resolvable()->with('usable'),
-            'uploader:id,name',
-        ]);
+        $media->load(['usages', 'uploader:id,name']);
+        MediaUsage::loadUsables($media->usages);
 
         return response()->json([
             'id' => $media->id,
