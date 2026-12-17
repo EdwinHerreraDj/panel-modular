@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { Link, router, useForm } from '@inertiajs/react'
+import { Link, router, useForm, usePage } from '@inertiajs/react'
 import { useState, type FormEvent } from 'react'
 import { useAutosave } from '@/hooks/useAutosave'
 import AutosaveIndicator from '@/Components/UI/AutosaveIndicator'
@@ -89,6 +89,7 @@ export default function ArticleForm({
     pendingAutosave = null,
     revisionsCount = 0,
 }: ArticleFormProps) {
+    const { limits } = usePage().props
     const { data, setData, post, processing, errors, isDirty } = useForm(initialValues)
 
     const [featuredMedia, setFeaturedMedia] = useState(initialFeaturedMedia)
@@ -246,6 +247,7 @@ export default function ArticleForm({
                                 value={data.content}
                                 onChange={(html) => setData('content', html)}
                                 error={errors.content}
+                                maxBytes={limits.article_bytes}
                             />
 
                             {readingMinutes > 0 && (

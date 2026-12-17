@@ -439,7 +439,7 @@ it('también lo dice al editar', function (): void {
 | Descripciones largas
 |--------------------------------------------------------------------------
 |
-| El formulario admite 50.000 caracteres, pero la columna mide bytes: lo que
+| El límite lo pone la columna, que mide bytes y no caracteres: lo que
 | cabe se guarda entero y lo que no, se rechaza con un aviso.
 |
 */
@@ -459,7 +459,7 @@ it('guarda entera una descripción larga', function (): void {
     expect(Product::query()->firstOrFail()->description)->toBe($description);
 });
 
-it('avisa en lugar de fallar si los caracteres caben pero los bytes no', function (): void {
+it('avisa en lugar de fallar si no cabe en la columna', function (): void {
     $this->actingAs($this->editor)
         ->post(route('products.store'), productPayload(['description' => '<p>'.str_repeat('😀', 20_000).'</p>']))
         ->assertSessionHasErrors('description');

@@ -1,4 +1,4 @@
-import { router, useForm } from '@inertiajs/react'
+import { router, useForm, usePage } from '@inertiajs/react'
 import type { FormEvent } from 'react'
 import type { MediaPickerItem } from '@/types'
 import Card from '@/Components/UI/Card'
@@ -60,6 +60,7 @@ export default function ProductForm({
     slugUrl,
     cancelUrl,
 }: Props) {
+    const { limits } = usePage().props
     const { data, setData, post, processing, errors } = useForm(values)
 
     // Vista previa de la oferta, con los números tal y como se están
@@ -140,6 +141,7 @@ export default function ProductForm({
                                 value={data.description}
                                 onChange={(html) => setData('description', html)}
                                 error={errors.description}
+                                maxBytes={limits.description_bytes}
                                 placeholder="Explica el producto: materiales, medidas, para qué sirve…"
                             />
                         </div>

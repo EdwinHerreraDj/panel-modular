@@ -225,9 +225,104 @@ it('avisa con un error, y no recorta, al pasar del tope de seguridad', function 
         ->and($this->sanitizer->sanitize('<p>'.str_repeat('a', 93).'</p>'))->toHaveLength(100);
 });
 
-it('el tope de seguridad deja pasar cualquier cosa que admita el formulario', function (): void {
-    // Cuatro bytes es lo más que ocupa un carácter en UTF-8.
-    expect(config('sanitizer.max_bytes'))->toBeGreaterThanOrEqual(config('sanitizer.max_length') * 4);
+/*
+|--------------------------------------------------------------------------
+| Memoria y tiempo
+|--------------------------------------------------------------------------
+|
+| Lo que gasta memoria no es el peso sino el número de etiquetas: 500 KB de
+| párrafos de una letra agotaban los 128 MB que se piden al alojamiento, y
+| quedarse sin memoria es un error fatal del que no se puede avisar.
+|
+*/
+
+it('limpia lo más grande que admite sin pasar de 128 MB', function (string $unit): void {
+    $tags = (int) config('sanitizer.max_tags');
+    $html = str_repeat($unit, min(
+        intdiv((int) config('sanitizer.max_bytes'), strlen($unit)),
+        intdiv($tags, substr_count($unit, '<')),
+    ));
+
+    $before = memory_get_usage();
+    memory_reset_peak_usage();
+
+    $this->sanitizer->sanitize($html);
+
+    // El resto, hasta 128 MB, es lo que ocupa la aplicación y terminar de guardar.
+    expect(memory_get_peak_usage() - $before)->toBeLessThan(80 * 1024 * 1024);
+})->with([
+    'párrafos mínimos' => ['<p>a</p>'],
+    'saltos de línea' => ['<br>'],
+    'enlaces' => ['<a href="/a">b</a>'],
+    'imágenes' => ['<img src="/a">'],
+    'emojis' => ['<p>👩‍🚒</p>'],
+    'atributos que se quitan' => ['<b onclick=x style=y>a</b>'],
+]);
+
+it('rechaza, antes de empezar, lo que tiene demasiadas etiquetas', function (): void {
+    config()->set('sanitizer.max_tags', 10);
+
+    expect($this->sanitizer->sanitize(str_repeat('<p>a</p>', 5)))->toBe(str_repeat('<p>a</p>', 5))
+        ->and(fn (): string => $this->sanitizer->sanitize(str_repeat('<p>a</p>', 6)))
+        ->toThrow(ContentTooLong::class, 'demasiado formato');
+});
+
+it('lo rechaza también si no cabe en la memoria de este servidor', function (): void {
+    // Lo que dejaron reservado las pruebas anteriores no cuenta como libre.
+    gc_collect_cycles();
+    gc_mem_caches();
+
+    $limit = ini_get('memory_limit');
+    ini_set('memory_limit', (string) (memory_get_usage(true) + 24 * 1024 * 1024));
+
+    try {
+        expect($this->sanitizer->sanitize('<p>Un texto normal sí cabe.</p>'))->toBe('<p>Un texto normal sí cabe.</p>')
+            ->and(fn (): string => $this->sanitizer->sanitize(str_repeat('<p>a</p>', 24_000)))
+            ->toThrow(ContentTooLong::class, 'memoria de este servidor');
+    } finally {
+        ini_set('memory_limit', (string) $limit);
+    }
+});
+
+it('rechaza lo anidado sin fin en lugar de perder lo que viene detrás', function (string $html): void {
+    $start = hrtime(true);
+
+    expect(fn (): string => $this->sanitizer->sanitize($html.'<p>Esto se perdía</p>'))
+        ->toThrow(ContentTooLong::class, 'unas dentro de otras')
+        // Analizarlo entero llevaba veinte segundos.
+        ->and((hrtime(true) - $start) / 1e9)->toBeLessThan(5);
+})->with([
+    'citas cerradas' => [str_repeat('<blockquote>', 300).'x'.str_repeat('</blockquote>', 300)],
+    'sin cerrar' => [str_repeat('<div>', 40_000)],
+    'listas' => [str_repeat('<ul><li>', 300).'x'.str_repeat('</li></ul>', 300)],
+]);
+
+it('admite el anidamiento de un documento de verdad', function (): void {
+    $html = str_repeat('<ul><li>', 20).'fondo'.str_repeat('</li></ul>', 20).'<p>final</p>';
+
+    expect($this->sanitizer->sanitize($html))->toBe($html);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Nada de texto perdido
+|--------------------------------------------------------------------------
+*/
+
+it('conserva el texto de las etiquetas inofensivas que no admite', function (): void {
+    expect($this->sanitizer->sanitize('<div>uno</div><p>dos <span style="color:red" onclick="x()">tres</span> <b>cuatro</b></p><h1>cinco</h1>'))
+        ->toBe('uno<p>dos tres cuatro</p>cinco');
+});
+
+it('sigue limpiando lo que hay dentro de las etiquetas que quita', function (): void {
+    $clean = $this->sanitizer->sanitize('<div><script>robar()</script><span><img src=x onerror=robar()></span><svg/onload=robar()>ok</div>');
+
+    expect($clean)->not->toContain('robar')->not->toContain('script')->not->toContain('onerror');
+});
+
+it('conserva un «menor que» suelto', function (): void {
+    expect($this->sanitizer->sanitize('<p>Si 3 < 5 y a <3, entonces 7 > 2</p>'))
+        ->toBe('<p>Si 3 &lt; 5 y a &lt;3, entonces 7 &gt; 2</p>');
 });
 
 it('limpiar dos veces deja lo mismo que limpiar una', function (): void {

@@ -49,6 +49,24 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Etiquetas que se quitan conservando su texto
+    |--------------------------------------------------------------------------
+    |
+    | No se admiten, pero tampoco hacen daño, y suelen envolver texto de verdad:
+    | aparecen al pegar desde otra web o al escribir por la API. De cualquier
+    | otra —`script`, `style`, `object`, `svg`…— se descarta también lo de dentro.
+    |
+    */
+
+    'unwrapped_elements' => [
+        'abbr', 'address', 'article', 'aside', 'b', 'bdi', 'bdo', 'big', 'caption', 'center',
+        'cite', 'dd', 'del', 'details', 'dfn', 'div', 'dl', 'dt', 'font', 'footer', 'h1', 'h5',
+        'h6', 'header', 'hgroup', 'i', 'ins', 'kbd', 'main', 'mark', 'nav', 'q', 'samp', 'section',
+        'small', 'span', 'strike', 'sub', 'summary', 'sup', 'tfoot', 'time', 'tt', 'var', 'wbr',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Dominios permitidos en enlaces e incrustaciones
     |--------------------------------------------------------------------------
     |
@@ -74,22 +92,37 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Longitud máxima del contenido
+    | Límites del contenido
     |--------------------------------------------------------------------------
     |
-    | `max_length` son los caracteres que admite el formulario de un artículo. Al
-    | pasarse, quien escribe ve el aviso y no se guarda nada.
+    | Ninguno recorta nada: al pasarse, quien escribe ve el aviso y conserva el
+    | texto en pantalla. Son un único juego de números para todo: de aquí salen
+    | el contador del editor, la validación de los formularios y la limpieza.
     |
-    | `max_bytes` es el tope de seguridad del sanitizador, para que una petición
-    | enorme no agote la memoria. Tiene que superar con holgura lo que admiten
-    | los formularios (un carácter ocupa hasta cuatro bytes): al alcanzarlo se
-    | lanza un error. **Ninguno de los dos recorta nunca el texto.**
+    | `max_bytes`  Peso del HTML. 500.000 bytes son unas 80.000 palabras, lo que
+    |              ocupa una novela. Se mide en bytes porque así lo hacen PHP y
+    |              la base de datos: con tildes y emojis cabe algo menos.
+    |
+    | `max_tags`   Número de etiquetas. Es lo que de verdad gasta memoria: más de
+    |              1 KB por etiqueta. 50.000 caben en un `memory_limit` de 128 MB,
+    |              el mínimo que se pide al alojamiento.
+    |
+    | `max_depth`  Etiquetas unas dentro de otras. libxml deja de leer a los 256
+    |              niveles y descarta el resto del texto.
+    |
+    | Antes de subir los dos primeros hay que subir también el `memory_limit`. Si
+    | no, se rechazará igualmente por falta de memoria.
+    |
+    | Las descripciones de los productos tienen su propio tope, más bajo, porque
+    | su columna admite 65.535 bytes: lo aplica App\Rules\SanitizedHtmlFits.
     |
     */
 
-    'max_length' => 500_000,
+    'max_bytes' => 500_000,
 
-    'max_bytes' => 4_000_000,
+    'max_tags' => 50_000,
+
+    'max_depth' => 100,
 
     /*
     |--------------------------------------------------------------------------

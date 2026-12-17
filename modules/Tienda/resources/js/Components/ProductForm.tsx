@@ -1,4 +1,4 @@
-import { router, useForm } from '@inertiajs/react'
+import { router, useForm, usePage } from '@inertiajs/react'
 import { useState, type FormEvent } from 'react'
 import Card from '@/Components/UI/Card'
 import Checkbox from '@/Components/UI/Checkbox'
@@ -74,6 +74,7 @@ export default function ProductForm({
     defaultThreshold,
     currency,
 }: Props) {
+    const { limits } = usePage().props
     const { data, setData, submit, processing, errors } = useForm<ProductFormValues>(values)
     const [tab, setTab] = useState<TabId>('general')
     const errorMap = errors as Record<string, string | undefined>
@@ -214,6 +215,7 @@ export default function ProductForm({
                             value={data.description}
                             onChange={(html) => setData('description', html)}
                             error={errors.description}
+                            maxBytes={limits.description_bytes}
                             placeholder="Materiales, medidas, cuidados, para qué sirve…"
                         />
                     </TabPanel>

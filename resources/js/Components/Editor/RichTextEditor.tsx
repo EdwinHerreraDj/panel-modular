@@ -1,8 +1,9 @@
 import { EditorContent, useEditor, type Editor } from '@tiptap/react'
-import { useId, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import FieldError from '@/Components/UI/FieldError'
 import Modal from '@/Components/UI/Modal'
 import TextField from '@/Components/UI/TextField'
+import { contentSize } from './contentSize'
 import { editorExtensions } from './extensions'
 
 interface RichTextEditorProps {
@@ -11,6 +12,8 @@ interface RichTextEditorProps {
     onChange: (html: string) => void
     error?: string | undefined
     placeholder?: string
+    /** Lo que admite el servidor, en bytes. Al acercarse se avisa. */
+    maxBytes?: number
 }
 
 interface ToolButton {
@@ -34,9 +37,12 @@ export default function RichTextEditor({
     onChange,
     error,
     placeholder = 'Empieza a escribir el artículo…',
+    maxBytes,
 }: RichTextEditorProps) {
     const id = useId()
     const errorId = `${id}-error`
+    const sizeId = `${id}-size`
+    const size = useMemo(() => contentSize(value, maxBytes), [value, maxBytes])
 
     const [linkDialogOpen, setLinkDialogOpen] = useState(false)
     const [linkUrl, setLinkUrl] = useState('')
@@ -234,12 +240,20 @@ export default function RichTextEditor({
 
                 <EditorContent
                     editor={editor}
-                    aria-describedby={error ? errorId : undefined}
+                    aria-describedby={[error && errorId, size && sizeId].filter(Boolean).join(' ') || undefined}
                     className="bg-white dark:bg-dark-1"
                 />
             </div>
 
             <FieldError id={errorId} message={error} />
+
+            <p
+                id={sizeId}
+                role="status"
+                className={size ? `mt-2 mb-0 text-sm ${size.isOver ? 'text-danger-600' : 'text-secondary-light'}` : 'sr-only'}
+            >
+                {size?.message}
+            </p>
 
             <Modal
                 open={linkDialogOpen}

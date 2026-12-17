@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Blog\Http\Requests;
 
+use App\Rules\SanitizedHtmlFits;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Enum;
@@ -37,8 +38,8 @@ class ArticleRequest extends FormRequest
             'title' => ['required', 'string', 'max:200'],
             'excerpt' => ['nullable', 'string', 'max:500'],
             // El contenido se sanitiza en el servidor antes de guardarlo: aquí
-            // solo se comprueba el tamaño.
-            'content' => ['nullable', 'string', 'max:'.config('sanitizer.max_length', 500_000)],
+            // se comprueba que se podrá hacer sin perder nada.
+            'content' => ['nullable', 'string', SanitizedHtmlFits::longText()],
 
             'status' => ['required', new Enum(ArticleStatus::class)],
             'visibility' => ['required', new Enum(ArticleVisibility::class)],

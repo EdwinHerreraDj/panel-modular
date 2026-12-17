@@ -16,26 +16,37 @@ use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
  * petición puede venir de cualquier sitio. Se aplica una lista blanca estricta
  * de elementos, atributos y dominios, y se descarta todo lo demás.
  *
- * Lo que nunca se hace es recortar por longitud. Cuánto puede ocupar un texto lo
- * decide la validación de cada formulario, que puede avisar a quien escribe.
+ * Lo que nunca se hace es perder texto en silencio: o se limpia entero o se lanza
+ * `ContentTooLong`, que llega a quien escribe como un aviso del formulario.
  */
 final class HtmlSanitizer
 {
+    /**
+     * Lo que cuesta limpiar, medido con HTML de todo tipo en PHP 8.3 y 8.5. Manda
+     * el número de etiquetas, no el peso: cada una son varios objetos en memoria,
+     * y el peor caso medido ronda los 1.200 bytes.
+     */
+    private const MEMORY_PER_TAG = 1_300;
+
+    private const MEMORY_PER_BYTE = 8;
+
+    /** Lo que se deja libre para terminar la petición: historial, caché, respuesta. */
+    private const MEMORY_RESERVE = 16 * 1024 * 1024;
+
+    /** No tienen contenido, así que no anidan nada. */
+    private const VOID_TAGS = 'area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr';
+
+    private const OPTIONAL_END_TAGS = 'p|li|dt|dd|tr|td|th|thead|tbody|tfoot|option|optgroup|colgroup';
+
     private static ?SymfonySanitizer $sanitizer = null;
 
     /**
-     * @throws ContentTooLong si supera el tope de seguridad de `sanitizer.max_bytes`
+     * @throws ContentTooLong si no se puede limpiar entero con garantías
      */
     public function sanitize(?string $html): string
     {
         if ($html === null || trim($html) === '') {
             return '';
-        }
-
-        $max = (int) config('sanitizer.max_bytes', 4_000_000);
-
-        if (strlen($html) > $max) {
-            throw ContentTooLong::forBytes(strlen($html), $max);
         }
 
         // Con un solo byte mal codificado, Symfony devuelve una cadena vacía: se
@@ -44,7 +55,86 @@ final class HtmlSanitizer
             $html = mb_scrub($html, 'UTF-8');
         }
 
-        return $this->removeGuttedElements(self::sanitizer()->sanitize($html));
+        // Un «<» que no abre ninguna etiqueta es texto («3 < 5»), pero el
+        // analizador de PHP 8.3 se lo come. Escapado dice lo mismo en todas.
+        $html = preg_replace('~<(?![a-z/!?])~i', '&lt;', $html) ?? $html;
+
+        $this->ensureItCanBeProcessed($html);
+
+        // Antes, porque analizar miles de niveles puede llevar medio minuto. Aquí no
+        // cuentan las etiquetas que HTML permite dejar sin cerrar.
+        $this->ensureItIsNotTooNested($html, self::VOID_TAGS.'|'.self::OPTIONAL_END_TAGS);
+
+        $clean = self::sanitizer()->sanitize($html);
+
+        // Y después, ya con todo cerrado, contando todas.
+        $this->ensureItIsNotTooNested($clean, self::VOID_TAGS);
+
+        return $this->removeGuttedElements($clean);
+    }
+
+    /**
+     * Comprueba, antes de empezar, que hay memoria para terminar.
+     *
+     * Quedarse sin memoria es un error fatal: ni se guarda el texto ni se puede
+     * avisar. Los dos topes fijos caben en 128 MB; el cálculo final es para los
+     * alojamientos con menos, o para cuando ya se ha gastado buena parte.
+     */
+    private function ensureItCanBeProcessed(string $html): void
+    {
+        $bytes = strlen($html);
+        $maxBytes = self::maxBytes();
+
+        if ($bytes > $maxBytes) {
+            throw ContentTooLong::forBytes($bytes, $maxBytes);
+        }
+
+        $tags = substr_count($html, '<');
+        $maxTags = (int) config('sanitizer.max_tags', 50_000);
+
+        if ($tags > $maxTags) {
+            throw ContentTooLong::forTags($tags, $maxTags);
+        }
+
+        $limit = ini_parse_quantity((string) ini_get('memory_limit'));
+        $needed = $tags * self::MEMORY_PER_TAG + $bytes * self::MEMORY_PER_BYTE + self::MEMORY_RESERVE;
+
+        if ($limit > 0 && memory_get_usage() + $needed > $limit) {
+            throw ContentTooLong::forMemory();
+        }
+    }
+
+    /**
+     * libxml deja de leer a los 256 niveles y descarta todo lo que viene detrás,
+     * también lo que no estaba anidado. Nadie escribe así: se rechaza y se dice.
+     *
+     * @param  string  $ignored  Etiquetas que no cuentan como un nivel, separadas por «|»
+     */
+    private function ensureItIsNotTooNested(string $html, string $ignored): void
+    {
+        $max = (int) config('sanitizer.max_depth', 100);
+        $depth = 0;
+
+        preg_match_all('~<(/?)(?!(?:'.$ignored.')\b)[a-z]~i', $html, $matches);
+
+        foreach ($matches[1] as $slash) {
+            $depth = $slash === '' ? $depth + 1 : max(0, $depth - 1);
+
+            if ($depth > $max) {
+                throw ContentTooLong::forDepth($max);
+            }
+        }
+    }
+
+    /**
+     * Tamaño máximo del HTML de un texto, en bytes.
+     *
+     * De aquí sale el límite de los formularios, el del editor y el de la
+     * limpieza, para que no puedan contradecirse.
+     */
+    public static function maxBytes(): int
+    {
+        return (int) config('sanitizer.max_bytes', 500_000);
     }
 
     /**
@@ -148,7 +238,7 @@ final class HtmlSanitizer
         }
 
         // Symfony corta la entrada a 20.000 bytes si no se le dice otra cosa, y lo
-        // hace sin avisar. El tope contra abusos es el nuestro, que lanza un error.
+        // hace sin avisar. Los topes son los nuestros, que lanzan un error.
         $config = (new HtmlSanitizerConfig)->withMaxInputLength(-1);
 
         /** @var array<string, list<string>> $elements */
@@ -156,6 +246,15 @@ final class HtmlSanitizer
 
         foreach ($elements as $element => $attributes) {
             $config = $config->allowElement($element, $attributes);
+        }
+
+        // Se quita la etiqueta y se conserva lo que hay dentro. Sin esto, Symfony
+        // tira también el texto.
+        /** @var list<string> $unwrapped */
+        $unwrapped = config('sanitizer.unwrapped_elements', []);
+
+        foreach ($unwrapped as $element) {
+            $config = $config->blockElement($element);
         }
 
         /** @var list<string>|null $linkHosts */

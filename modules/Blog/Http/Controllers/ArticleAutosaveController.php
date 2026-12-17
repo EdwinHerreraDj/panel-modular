@@ -6,6 +6,7 @@ namespace Modules\Blog\Http\Controllers;
 
 use App\Enums\RevisionType;
 use App\Http\Controllers\Controller;
+use App\Rules\SanitizedHtmlFits;
 use App\Support\HtmlSanitizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -32,7 +33,7 @@ class ArticleAutosaveController extends Controller
         $validated = $request->validate([
             'title' => ['nullable', 'string', 'max:200'],
             'excerpt' => ['nullable', 'string', 'max:500'],
-            'content' => ['nullable', 'string', 'max:'.config('sanitizer.max_length', 500_000)],
+            'content' => ['nullable', 'string', SanitizedHtmlFits::longText()],
         ]);
 
         $revision = $this->recordRevision->autosave($article, $request->user(), [

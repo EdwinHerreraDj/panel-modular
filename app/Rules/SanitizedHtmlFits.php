@@ -4,17 +4,19 @@ declare(strict_types=1);
 
 namespace App\Rules;
 
+use App\Support\ContentTooLong;
 use App\Support\HtmlSanitizer;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 
 /**
- * El HTML, una vez limpio, cabe en la columna donde se va a guardar.
+ * El HTML se puede limpiar entero y, una vez limpio, cabe donde se va a guardar.
  *
- * `max` cuenta caracteres y la columna cuenta bytes: una letra con tilde ocupa
- * dos y un emoji, cuatro. Además, la limpieza puede añadir texto (el `rel` de
- * los enlaces). Por eso se mide el resultado y no lo que llega: sin esto, un
- * texto que pasa la validación acabaría en un error de la base de datos.
+ * Se mide en bytes, como la base de datos: una letra con tilde ocupa dos y un
+ * emoji, cuatro. Y se mide el resultado, no lo que llega, porque la limpieza
+ * puede añadir texto (el `rel` de los enlaces): sin esto, un texto que pasa la
+ * validación acabaría en un error de la base de datos, o no se podría volver a
+ * guardar al editarlo.
  */
 class SanitizedHtmlFits implements ValidationRule
 {
@@ -23,13 +25,28 @@ class SanitizedHtmlFits implements ValidationRule
 
     public function __construct(private readonly int $maxBytes = self::TEXT_COLUMN) {}
 
+    /**
+     * Para los contenidos largos, guardados en una columna `LONGTEXT`. La columna
+     * admite 4 GB: aquí el límite lo pone lo que se puede limpiar.
+     */
+    public static function longText(): self
+    {
+        return new self(HtmlSanitizer::maxBytes());
+    }
+
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if (! is_string($value)) {
             return; // De esto ya se encarga la regla `string`.
         }
 
-        $bytes = strlen(app(HtmlSanitizer::class)->sanitize($value));
+        try {
+            $bytes = strlen(app(HtmlSanitizer::class)->sanitize($value));
+        } catch (ContentTooLong $exception) {
+            $fail($exception->getMessage());
+
+            return;
+        }
 
         if ($bytes <= $this->maxBytes) {
             return;

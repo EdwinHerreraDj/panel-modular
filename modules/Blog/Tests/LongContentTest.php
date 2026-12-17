@@ -71,10 +71,13 @@ it('restaura entera una versión larga', function (): void {
     expect($article->fresh()->content)->toBe($this->long);
 });
 
-it('admite justo el máximo de caracteres aunque sean emojis', function (): void {
-    config()->set('sanitizer.max_length', 30_000);
+it('admite justo el máximo, medido en bytes', function (): void {
+    config()->set('sanitizer.max_bytes', 30_000);
 
-    $fits = '<p>'.str_repeat('😀', 29_993).'</p>';
+    // Con el `<p>` y el `</p>` son exactamente 30.000 bytes, en 7.500 caracteres.
+    $fits = '<p>'.str_repeat('😀', 7_498).'a</p>';
+
+    expect(strlen($fits))->toBe(30_000);
 
     $this->actingAs($this->editor)
         ->post(route('articles.store'), articlePayload(['title' => 'Cabe', 'content' => $fits]))
@@ -83,8 +86,46 @@ it('admite justo el máximo de caracteres aunque sean emojis', function (): void
     expect(Article::query()->where('title', 'Cabe')->firstOrFail()->content)->toBe($fits);
 
     $this->actingAs($this->editor)
-        ->post(route('articles.store'), articlePayload(['title' => 'No cabe', 'content' => $fits.'a']))
+        ->post(route('articles.store'), articlePayload(['title' => 'No cabe', 'content' => str_replace('a</p>', 'aa</p>', $fits)]))
         ->assertSessionHasErrors('content');
 
     expect(Article::query()->where('title', 'No cabe')->exists())->toBeFalse();
+});
+
+it('avisa en el formulario, y no guarda nada, si el texto no se puede limpiar entero', function (string $content, string $message): void {
+    $article = Article::factory()->create(['content' => '<p>Lo de antes</p>']);
+
+    $this->actingAs($this->editor)
+        ->post(route('articles.update', $article), articlePayload(['content' => $content]))
+        ->assertSessionHasErrors('content');
+
+    expect(session('errors')->first('content'))->toContain($message)
+        ->and($article->fresh()->content)->toBe('<p>Lo de antes</p>');
+
+    // La copia automática avisa igual, en lugar de dar un error 500.
+    $this->postJson(route('articles.autosave', $article), ['title' => 'x', 'content' => $content])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('content');
+})->with([
+    'demasiado largo' => [fn (): string => '<p>'.str_repeat('a', 500_000).'</p>', 'demasiado largo'],
+    'demasiadas etiquetas' => [fn (): string => str_repeat('<p>a</p>', 30_000), 'demasiado formato'],
+    'demasiado anidado' => [fn (): string => str_repeat('<blockquote>', 300).'a', 'unas dentro de otras'],
+]);
+
+it('explica por qué no se puede restaurar una versión que ya no cabe', function (): void {
+    $article = Article::factory()->create(['content' => $this->long]);
+
+    $this->actingAs($this->editor)
+        ->post(route('articles.update', $article), articlePayload(['content' => $this->long]))
+        ->assertSessionHasNoErrors();
+
+    $revision = $article->revisions()->firstOrFail();
+    config()->set('sanitizer.max_bytes', 1_000);
+
+    $this->from(route('articles.edit', $article))
+        ->post(route('articles.revisions.restore', [$article, $revision]))
+        ->assertRedirect(route('articles.edit', $article))
+        ->assertSessionHas('error');
+
+    expect($article->fresh()->content)->toBe($this->long);
 });

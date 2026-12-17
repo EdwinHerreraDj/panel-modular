@@ -137,6 +137,8 @@ export interface SharedPageProps {
     auth: { user: AuthUser | null; permissions: string[] }
     menu: MenuGroup[]
     flash: FlashMessages
+    /** Tamaño máximo de los textos con formato, en bytes. */
+    limits: { article_bytes: number; description_bytes: number }
     ziggy: ZiggyConfig & { location: string }
     errors: Record<string, string>
     [key: string]: unknown

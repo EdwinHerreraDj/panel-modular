@@ -6,6 +6,8 @@ namespace App\Http\Middleware;
 
 use App\Models\Setting;
 use App\Modules\MenuComposer;
+use App\Rules\SanitizedHtmlFits;
+use App\Support\HtmlSanitizer;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 use Tighten\Ziggy\Ziggy;
@@ -76,6 +78,13 @@ class HandleInertiaRequests extends Middleware
             // módulos activos. El componente solo lo pinta: así los permisos de
             // cada entrada están escritos en un único sitio.
             'menu' => fn (): array => app(MenuComposer::class)->forRequest($request),
+
+            // Lo que admite cada texto con formato, para que el editor avise antes
+            // de llegar al límite. Son los mismos números que valida el servidor.
+            'limits' => [
+                'article_bytes' => HtmlSanitizer::maxBytes(),
+                'description_bytes' => SanitizedHtmlFits::TEXT_COLUMN,
+            ],
 
             // Mensajes efímeros mostrados como notificación tras una redirección.
             'flash' => [
