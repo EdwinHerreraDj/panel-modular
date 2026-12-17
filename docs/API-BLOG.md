@@ -173,7 +173,7 @@ Artículos publicados, del más reciente al más antiguo. Solo sale lo que ya es
 
 | Parámetro | Para qué sirve | Ejemplo |
 |---|---|---|
-| `pagina` | Número de página | `1` |
+| `pagina` | Número de página. También se admite `page`; si llegan los dos, manda `pagina` | `1` |
 | `por_pagina` | Artículos por página (máximo 50) | `12` |
 | `categoria` | Filtra por la dirección de una categoría | `noticias` |
 | `etiqueta` | Filtra por la dirección de una etiqueta | `novedades` |
@@ -423,7 +423,7 @@ Los productos marcados como visibles, en el orden en que se han colocado en el p
 
 | Parámetro | Para qué sirve | Ejemplo |
 |---|---|---|
-| `pagina` | Número de página | `1` |
+| `pagina` | Número de página. También se admite `page`; si llegan los dos, manda `pagina` | `1` |
 | `por_pagina` | Productos por página | `24` |
 | `buscar` | Busca en nombre, referencia y resumen | `roble` |
 

@@ -155,7 +155,7 @@ final class ApiEndpoints
                 description: 'Los artículos a la venta, con el precio ya calculado y el enlace de WhatsApp para '
                     .'preguntar por cada uno.',
                 parameters: [
-                    ['name' => 'pagina', 'description' => 'Número de página', 'example' => '1'],
+                    ['name' => 'pagina', 'description' => 'Número de página. También se admite `page`; si llegan los dos, manda `pagina`', 'example' => '1'],
                     ['name' => 'por_pagina', 'description' => 'Artículos por página', 'example' => '12'],
                     ['name' => 'buscar', 'description' => 'Busca en nombre, referencia, marca y resumen', 'example' => 'camiseta'],
                     ['name' => 'categoria', 'description' => 'Slug de una categoría; incluye sus subcategorías', 'example' => 'ropa'],

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Catalogo\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Support\ApiPage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Modules\Catalogo\Http\Resources\ProductResource;
@@ -25,7 +26,7 @@ class ProductApiController extends Controller
             ->search($request->string('buscar')->toString())
             ->orderBy('position')
             ->orderBy('name')
-            ->paginate($perPage, ['*'], 'pagina');
+            ->paginate($perPage, ['*'], 'pagina', ApiPage::current($request));
 
         return response()->json([
             'datos' => ProductResource::collection($products->items())->resolve(),

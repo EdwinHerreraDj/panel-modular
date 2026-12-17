@@ -173,3 +173,41 @@ it('un producto sin stock sigue apareciendo en el listado', function (): void {
         ->assertJsonCount(1, 'datos')
         ->assertJsonPath('datos.0.nombre', 'Agotado');
 });
+
+it('pasa de página con «pagina» y con «page», y manda «pagina»', function (): void {
+    Product::factory()->count(3)->sequence(
+        ['position' => 1],
+        ['position' => 2],
+        ['position' => 3],
+    )->create(['is_visible' => true]);
+
+    [$headers] = apiKeyHeaders();
+    $page = fn (string $query): array => $this
+        ->getJson(apiUrl('productos?por_pagina=1&'.$query), $headers)
+        ->assertOk()
+        ->json();
+
+    $first = $page('');
+    $second = $page('pagina=2');
+    $third = $page('page=3');
+
+    expect([$first, $second, $third])->each->toHaveKeys([
+        'datos',
+        'paginacion.pagina',
+        'paginacion.por_pagina',
+        'paginacion.total',
+        'paginacion.ultima_pagina',
+        'paginacion.hay_mas',
+    ]);
+
+    expect($first['paginacion']['pagina'])->toBe(1)
+        ->and($second['paginacion']['pagina'])->toBe(2)
+        ->and($third['paginacion']['pagina'])->toBe(3)
+        ->and(array_unique([
+            $first['datos'][0]['slug'],
+            $second['datos'][0]['slug'],
+            $third['datos'][0]['slug'],
+        ]))->toHaveCount(3)
+        ->and($page('pagina=2&page=3')['datos'])->toBe($second['datos'])
+        ->and($page('pagina=99')['datos'])->toBe([]);
+});

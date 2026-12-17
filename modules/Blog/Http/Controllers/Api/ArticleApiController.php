@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Blog\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Support\ApiPage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -50,8 +51,7 @@ class ArticleApiController extends Controller
             )
             ->orderByDesc('position')
             ->orderByDesc('published_at')
-            ->paginate($perPage)
-            ->withQueryString();
+            ->paginate($perPage, ['*'], 'pagina', ApiPage::current($request));
 
         return response()->json([
             'datos' => ArticleResource::collection($articles->getCollection())->resolve($request),

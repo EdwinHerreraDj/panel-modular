@@ -181,7 +181,7 @@
                         "name": "pagina",
                         "in": "query",
                         "required": false,
-                        "description": "Número de página",
+                        "description": "Número de página. También se admite `page`; si llegan los dos, manda `pagina`",
                         "schema": {
                             "type": "string"
                         },
@@ -573,7 +573,7 @@
                         "name": "pagina",
                         "in": "query",
                         "required": false,
-                        "description": "Número de página",
+                        "description": "Número de página. También se admite `page`; si llegan los dos, manda `pagina`",
                         "schema": {
                             "type": "string"
                         },

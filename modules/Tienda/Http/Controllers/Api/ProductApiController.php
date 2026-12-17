@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Tienda\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Support\ApiPage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -57,7 +58,7 @@ class ProductApiController extends Controller
             ->when($request->boolean('disponibles'), fn (Builder $query) => $query->inStock())
             ->when($request->filled('marca'), fn (Builder $query) => $query->where('brand', $request->string('marca')->toString()))
             ->tap(fn (Builder $query) => $this->sort($query, $request->string('orden')->toString()))
-            ->paginate($perPage, ['*'], 'pagina');
+            ->paginate($perPage, ['*'], 'pagina', ApiPage::current($request));
 
         return response()->json([
             'datos' => ProductResource::collection($products->items())->resolve(),

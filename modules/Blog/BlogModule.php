@@ -711,7 +711,7 @@ class BlogModule extends BaseModule
                 description: 'Artículos publicados, del más reciente al más antiguo. Solo sale lo '
                     .'que ya está publicado: un borrador o algo programado nunca aparece.',
                 parameters: [
-                    ['name' => 'pagina', 'description' => 'Número de página', 'example' => '1'],
+                    ['name' => 'pagina', 'description' => 'Número de página. También se admite `page`; si llegan los dos, manda `pagina`', 'example' => '1'],
                     ['name' => 'por_pagina', 'description' => 'Artículos por página (máximo 50)', 'example' => '12'],
                     ['name' => 'categoria', 'description' => 'Filtra por la dirección de una categoría', 'example' => 'noticias'],
                     ['name' => 'etiqueta', 'description' => 'Filtra por la dirección de una etiqueta', 'example' => 'novedades'],
