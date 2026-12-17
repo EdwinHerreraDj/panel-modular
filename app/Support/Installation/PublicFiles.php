@@ -33,6 +33,19 @@ class PublicFiles
     /** @var list<string> Lo que hay en `public/` y no es un archivo estático. */
     private const NOT_STATIC = ['build', 'storage', 'hot', 'index.php'];
 
+    /**
+     * Contenido que tuvieron estos archivos en versiones anteriores.
+     *
+     * Antes de existir este comando, en una instalación separada se copiaban a
+     * mano y no quedaba registro. Si el que hay es uno de estos, nadie lo ha
+     * cambiado: es solo antiguo.
+     *
+     * @var array<string, list<string>>
+     */
+    private const SHIPPED_BEFORE = [
+        '.htaccess' => ['b7e379c77639fd56144947dbae84c84eb466d9c686ea81f2f013ae85421da923'],
+    ];
+
     /** @var list<array{level: string, message: string}> */
     private array $messages = [];
 
@@ -124,10 +137,12 @@ class PublicFiles
                 continue;
             }
 
-            $isOurs = $current === null || $current === ($published[$file] ?? null);
+            $isOurs = $current === null
+                || $current === ($published[$file] ?? null)
+                || in_array($current, self::SHIPPED_BEFORE[$file] ?? [], true);
 
             if (! $isOurs && ! $force) {
-                $this->note('warning', $file.' está cambiado a mano y se conserva. Para poner el del panel: --forzar');
+                $this->note('warning', $file.' está cambiado a mano y se conserva. Para poner el del panel, --forzar');
 
                 continue;
             }
@@ -163,7 +178,7 @@ class PublicFiles
 
         if (! $isOurs && ! $force) {
             $this->note('warning', 'index.php no lo ha generado este comando y se conserva. Si es el del alojamiento, '
-                .'usa --forzar: se guarda una copia del anterior.');
+                .'usa --forzar, que guarda una copia del anterior.');
 
             return;
         }

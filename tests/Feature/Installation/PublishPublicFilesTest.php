@@ -134,6 +134,21 @@ it('actualiza lo que publicó él, pero no lo que se cambió después', function
         ->and(file_get_contents(public_path('.htaccess')))->toBe('# retocado por el cliente');
 });
 
+it('actualiza un archivo antiguo que se copió a mano sin cambiarlo', function (): void {
+    // Como quedaba al seguir la guía de antes, sin registro de lo publicado.
+    $old = Process::path(base_path())->run(['git', 'show', 'bd6b768~1:public/.htaccess'])->output();
+
+    if ($old === '') {
+        $this->markTestSkipped('Necesita el historial de Git.');
+    }
+
+    File::put(public_path('.htaccess'), $old);
+
+    ($this->publish)()->doesntExpectOutputToContain('.htaccess está cambiado')->run();
+
+    expect(file_get_contents(public_path('.htaccess')))->toBe(file_get_contents(base_path('public/.htaccess')));
+});
+
 /*
 |--------------------------------------------------------------------------
 | La compilación
