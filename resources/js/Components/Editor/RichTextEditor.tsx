@@ -1,13 +1,9 @@
 import { EditorContent, useEditor, type Editor } from '@tiptap/react'
-import StarterKit from '@tiptap/starter-kit'
-import Link from '@tiptap/extension-link'
-import Image from '@tiptap/extension-image'
-import Placeholder from '@tiptap/extension-placeholder'
-import Youtube from '@tiptap/extension-youtube'
 import { useId, useState } from 'react'
 import FieldError from '@/Components/UI/FieldError'
 import Modal from '@/Components/UI/Modal'
 import TextField from '@/Components/UI/TextField'
+import { editorExtensions } from './extensions'
 
 interface RichTextEditorProps {
     label: string
@@ -48,21 +44,7 @@ export default function RichTextEditor({
     const [videoUrl, setVideoUrl] = useState('')
 
     const editor = useEditor({
-        extensions: [
-            StarterKit.configure({
-                // El h1 lo pone el título del artículo en la página pública.
-                heading: { levels: [2, 3, 4] },
-            }),
-            Link.configure({
-                openOnClick: false,
-                autolink: true,
-                protocols: ['http', 'https', 'mailto', 'tel'],
-                HTMLAttributes: { rel: 'noopener noreferrer' },
-            }),
-            Image.configure({ inline: false }),
-            Youtube.configure({ nocookie: true, modestBranding: true, width: 640, height: 360 }),
-            Placeholder.configure({ placeholder }),
-        ],
+        extensions: editorExtensions(placeholder),
         content: value,
         onUpdate: ({ editor: instance }) => onChange(instance.getHTML()),
         editorProps: {
