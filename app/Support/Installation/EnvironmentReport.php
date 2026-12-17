@@ -9,6 +9,8 @@ use App\Enums\UserStatus;
 use App\Models\User;
 use App\Modules\ModuleRegistry;
 use App\Support\ApiDocumentation;
+use App\Support\ContentSecurityPolicy;
+use App\Support\HtmlSanitizer;
 use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -30,12 +32,35 @@ class EnvironmentReport
     private const EXTENSIONS = ['pdo_mysql', 'gd', 'exif', 'fileinfo', 'mbstring', 'intl', 'json'];
 
     /**
+     * Solo lo que impide que la aplicación funcione.
+     *
+     * Es lo que mira un despliegue antes de abrir: un correo sin configurar se
+     * avisa en el informe completo, pero no es motivo para deshacer una
+     * actualización.
+     *
+     * @return list<Check>
+     */
+    public function essentials(): array
+    {
+        return array_merge(
+            $this->php(),
+            $this->key(),
+            $this->database(),
+            $this->storage(),
+            $this->publicDirectory(),
+            $this->build(),
+        );
+    }
+
+    /**
      * @return list<Check>
      */
     public function run(): array
     {
         return array_merge(
             $this->php(),
+            $this->uploads(),
+            $this->key(),
             $this->application(),
             $this->database(),
             $this->storage(),
@@ -43,6 +68,8 @@ class EnvironmentReport
             $this->build(),
             $this->mail(),
             $this->security(),
+            $this->sessions(),
+            $this->hardening(),
             $this->morphAliases(),
             $this->content(),
         );
@@ -105,13 +132,58 @@ class EnvironmentReport
     /**
      * @return list<Check>
      */
+    private function key(): array
+    {
+        return [config('app.key') === null || config('app.key') === ''
+            ? Check::error('Clave', 'APP_KEY está vacía', 'Ejecuta `php artisan key:generate`.')
+            : Check::ok('Clave', 'APP_KEY definida'),
+        ];
+    }
+
+    /**
+     * Que quepa lo que el propio panel deja enviar.
+     *
+     * Cuando no cabe, PHP descarta la petición antes de que llegue al panel y
+     * quien sube la imagen solo ve un error.
+     *
+     * @return list<Check>
+     */
+    private function uploads(): array
+    {
+        $file = 1024 * max(array_map(
+            fn (mixed $image): int => (int) (((array) $image)['max_kilobytes'] ?? 0),
+            (array) config('media.images'),
+        ));
+
+        // Un artículo viaja como texto, y las comillas del HTML ocupan el doble.
+        $request = max($file, 2 * HtmlSanitizer::maxBytes()) + 100 * 1024;
+
+        $short = [];
+
+        foreach (['upload_max_filesize' => $file, 'post_max_size' => $request] as $setting => $needed) {
+            $limit = $this->bytes((string) ini_get($setting));
+
+            if ($limit !== null && $limit !== 0 && $limit < $needed) {
+                $short[] = $setting.' es '.ini_get($setting).' y hacen falta '.ceil($needed / 1024 / 1024).'M';
+            }
+        }
+
+        return [$short === []
+            ? Check::ok('Subidas', 'Caben los archivos y textos que admite el panel')
+            : Check::warning(
+                'Subidas',
+                implode('; ', $short),
+                'Súbelo en el panel del alojamiento. La consola puede usar otros valores que la web: compruébalo también allí.',
+            ),
+        ];
+    }
+
+    /**
+     * @return list<Check>
+     */
     private function application(): array
     {
         $checks = [];
-
-        $checks[] = config('app.key') === null || config('app.key') === ''
-            ? Check::error('Clave', 'APP_KEY está vacía', 'Ejecuta `php artisan key:generate`.')
-            : Check::ok('Clave', 'APP_KEY definida');
 
         $checks[] = config('app.env') === 'production'
             ? Check::ok('Entorno', 'production')
@@ -419,6 +491,136 @@ class EnvironmentReport
     }
 
     /**
+     * @return list<Check>
+     */
+    private function sessions(): array
+    {
+        if (in_array(config('session.driver'), ['array', null, ''], true)) {
+            return [Check::error(
+                'Sesiones',
+                'SESSION_DRIVER no guarda nada y nadie podría entrar',
+                'Pon `SESSION_DRIVER=database`.',
+            )];
+        }
+
+        $sameSite = strtolower((string) config('session.same_site'));
+
+        $problems = array_filter([
+            config('session.secure') !== true ? 'viajaría también sin cifrar' : null,
+            config('session.http_only') !== true ? 'la puede leer un script' : null,
+            ! in_array($sameSite, ['lax', 'strict'], true) ? 'se envía desde otras webs' : null,
+        ]);
+
+        $checks = [$problems === []
+            ? Check::ok('Cookie de sesión', 'Segura: solo HTTPS, fuera del alcance de scripts y de otras webs')
+            : Check::warning(
+                'Cookie de sesión',
+                ucfirst(implode(', ', $problems)),
+                'Con APP_ENV=production y APP_URL en https:// va cifrada. Deja SESSION_HTTP_ONLY=true y SESSION_SAME_SITE=lax.',
+            ),
+        ];
+
+        if (config('session.encrypt') !== true) {
+            $checks[] = Check::warning(
+                'Sesiones',
+                'Se guardan sin cifrar en el servidor',
+                'Pon `SESSION_ENCRYPT=true`. Quien esté dentro tendrá que volver a entrar.',
+            );
+        }
+
+        return $checks;
+    }
+
+    /**
+     * Ajustes que no rompen nada, pero dejan el panel menos protegido.
+     *
+     * Son avisos y no errores: una instalación en marcha no debe dejar de
+     * actualizarse por ellos.
+     *
+     * @return list<Check>
+     */
+    private function hardening(): array
+    {
+        $checks = [match (ContentSecurityPolicy::mode()) {
+            ContentSecurityPolicy::ENFORCE => Check::ok('Política de contenido', 'Activa'),
+            ContentSecurityPolicy::REPORT_ONLY => Check::ok(
+                'Política de contenido',
+                'En observación: apunta en la consola del navegador, sin bloquear',
+            ),
+            default => Check::warning(
+                'Política de contenido',
+                'Desactivada',
+                'Pon `SECURITY_CSP=report-only`, que no bloquea nada, y más adelante `enforce`.',
+            ),
+        }];
+
+        $mode = config('security.csp.mode');
+
+        if (! in_array($mode, [ContentSecurityPolicy::OFF, ContentSecurityPolicy::REPORT_ONLY, ContentSecurityPolicy::ENFORCE], true)) {
+            $checks[] = Check::warning(
+                'SECURITY_CSP',
+                'No se entiende el valor, así que se queda en observación',
+                'Los valores son `report-only`, `enforce` y `off`.',
+            );
+        }
+
+        if ($this->logsEverything()) {
+            $checks[] = Check::warning(
+                'Registro',
+                'LOG_LEVEL es «debug» y el archivo crecerá sin necesidad',
+                'Pon `LOG_LEVEL=warning`.',
+            );
+        }
+
+        /** @var list<string> $origins */
+        $origins = (array) config('api.allowed_origins');
+        $odd = array_filter($origins, fn (string $origin): bool => preg_match('#^https://[^/*]+$#', $origin) !== 1);
+
+        if ($odd !== []) {
+            $checks[] = Check::warning(
+                'Orígenes de la API',
+                'No son dominios con https://: '.implode(', ', array_slice($odd, 0, 3)),
+                'En API_ALLOWED_ORIGINS va cada dominio completo y sin barra final: https://www.tucliente.com. El «*» no se admite.',
+            );
+        }
+
+        if (in_array(config('cache.default'), ['array', 'null', null], true)) {
+            $checks[] = Check::warning(
+                'Caché',
+                'CACHE_STORE no guarda nada: tampoco los límites de intentos de acceso',
+                'Pon `CACHE_STORE=database`.',
+            );
+        }
+
+        // En Windows los permisos no funcionan así.
+        $permissions = DIRECTORY_SEPARATOR === '/' ? @fileperms(app()->environmentFilePath()) : false;
+
+        if ($permissions !== false && ($permissions & 0o007) !== 0) {
+            $checks[] = Check::warning(
+                'Permisos .env',
+                'Lo puede leer cualquier usuario del servidor',
+                'Ejecuta `chmod 640 .env`, o 600 si PHP se ejecuta con tu usuario.',
+            );
+        }
+
+        return $checks;
+    }
+
+    private function logsEverything(): bool
+    {
+        $default = (string) config('logging.default');
+        $channels = $default === 'stack' ? (array) config('logging.channels.stack.channels') : [$default];
+
+        foreach ($channels as $channel) {
+            if (config("logging.channels.{$channel}.level") === 'debug') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Las columnas polimórficas deben guardar alias, no nombres de clase.
      *
      * Una fila con el nombre de clase antiguo no da ningún error: simplemente
@@ -592,7 +794,15 @@ class EnvironmentReport
 
     private function memoryLimitInBytes(): ?int
     {
-        $limit = trim((string) ini_get('memory_limit'));
+        return $this->bytes((string) ini_get('memory_limit'));
+    }
+
+    /**
+     * Tamaño escrito como en php.ini, o null si no hay límite.
+     */
+    private function bytes(string $limit): ?int
+    {
+        $limit = trim($limit);
 
         if ($limit === '' || $limit === '-1') {
             return null;

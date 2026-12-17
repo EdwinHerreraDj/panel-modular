@@ -16,22 +16,6 @@ use Illuminate\Support\Facades\Storage;
 use Tests\Support\TemporaryInstallation;
 
 /**
- * Comprobación por su nombre.
- *
- * @param  list<Check>  $checks
- */
-function check(array $checks, string $name): Check
-{
-    foreach ($checks as $check) {
-        if ($check->name === $name) {
-            return $check;
-        }
-    }
-
-    throw new RuntimeException("No existe la comprobación «{$name}».");
-}
-
-/**
  * Deja el entorno como si fuera una instalación bien hecha.
  */
 function productionEnvironment(): void
@@ -44,6 +28,11 @@ function productionEnvironment(): void
     config()->set('api.require_key', true);
     config()->set('queue.default', 'sync');
     config()->set('security.hsts.enabled', true);
+    config()->set('session.driver', 'database');
+    config()->set('session.secure', true);
+    config()->set('session.encrypt', true);
+    config()->set('cache.default', 'database');
+    config()->set('logging.channels.single.level', 'warning');
 
     // Con los archivos públicos en su sitio, en una carpeta temporal.
     $installation = test()->installation ??= new TemporaryInstallation;
@@ -455,4 +444,69 @@ it('da error si las imágenes se guardan donde la web no las ve', function (): v
     Storage::forgetDisk('public');
 
     expect(check(app(EnvironmentReport::class)->run(), 'Biblioteca')->isError())->toBeTrue();
+});
+
+/*
+|--------------------------------------------------------------------------
+| Seguridad
+|--------------------------------------------------------------------------
+*/
+
+it('avisa, sin impedir el despliegue, de un ajuste que protege poco', function (string $setting, mixed $value, string $name): void {
+    productionEnvironment();
+    config()->set($setting, $value);
+
+    expect(check(app(EnvironmentReport::class)->run(), $name)->isWarning())->toBeTrue();
+})->with([
+    'cookie sin cifrar' => ['session.secure', false, 'Cookie de sesión'],
+    'cookie al alcance de scripts' => ['session.http_only', false, 'Cookie de sesión'],
+    'cookie para otras webs' => ['session.same_site', 'none', 'Cookie de sesión'],
+    'sesiones sin cifrar' => ['session.encrypt', false, 'Sesiones'],
+    'sin política de contenido' => ['security.csp.mode', 'off', 'Política de contenido'],
+    'política mal escrita' => ['security.csp.mode', 'enforced', 'SECURITY_CSP'],
+    'registro de depuración' => ['logging.channels.single.level', 'debug', 'Registro'],
+    'comodín en la API' => ['api.allowed_origins', ['*'], 'Orígenes de la API'],
+    'origen sin cifrar' => ['api.allowed_origins', ['http://www.cliente.com'], 'Orígenes de la API'],
+    'caché que no guarda' => ['cache.default', 'array', 'Caché'],
+]);
+
+it('da error si las sesiones no se guardan en ningún sitio', function (): void {
+    productionEnvironment();
+    config()->set('session.driver', 'array');
+
+    expect(check(app(EnvironmentReport::class)->run(), 'Sesiones')->isError())->toBeTrue();
+});
+
+it('la política de contenido vale activa y en observación', function (string $mode): void {
+    productionEnvironment();
+    config()->set('security.csp.mode', $mode);
+
+    expect(check(app(EnvironmentReport::class)->run(), 'Política de contenido')->level)->toBe('ok');
+})->with(['report-only', 'enforce']);
+
+it('avisa si no cabe la imagen más grande que admite el panel', function (): void {
+    productionEnvironment();
+    config()->set('media.images.library.max_kilobytes', 1024 * 1024 * 50);
+
+    $check = check(app(EnvironmentReport::class)->run(), 'Subidas');
+
+    expect($check->isWarning())->toBeTrue()
+        ->and($check->message)->toContain('upload_max_filesize');
+});
+
+it('en un despliegue solo mira lo imprescindible', function (): void {
+    productionEnvironment();
+
+    // Cosas por configurar que no impiden que la actualización funcione.
+    config()->set('mail.default', 'log');
+    config()->set('app.env', 'local');
+    config()->set('session.secure', false);
+
+    $this->artisan('panel:comprobar')->assertFailed();
+    $this->artisan('panel:comprobar --despliegue')->assertSuccessful();
+
+    // Y cosas que sí.
+    unlink(public_path('build/manifest.json'));
+
+    $this->artisan('panel:comprobar --despliegue')->assertFailed();
 });

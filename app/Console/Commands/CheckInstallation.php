@@ -6,6 +6,7 @@ namespace App\Console\Commands;
 
 use App\Support\Installation\Check;
 use App\Support\Installation\EnvironmentReport;
+use App\Support\Installation\WebReport;
 use Illuminate\Console\Command;
 
 /**
@@ -13,13 +14,21 @@ use Illuminate\Console\Command;
  */
 class CheckInstallation extends Command
 {
-    protected $signature = 'panel:comprobar';
+    protected $signature = 'panel:comprobar
+                            {--despliegue : Solo lo que impide que la aplicación funcione}
+                            {--web : Comprueba además la instalación pidiendo páginas a APP_URL}
+                            {--secreto= : Con --web, el de `artisan down --secret` para pasar en mantenimiento}';
 
     protected $description = 'Comprueba que la instalación está lista para atender público';
 
-    public function handle(EnvironmentReport $report): int
+    public function handle(EnvironmentReport $report, WebReport $web): int
     {
-        $checks = $report->run();
+        $checks = $this->option('despliegue') ? $report->essentials() : $report->run();
+
+        if ($this->option('web')) {
+            $secret = $this->option('secreto');
+            array_push($checks, ...$web->run(is_string($secret) ? $secret : null));
+        }
 
         $this->newLine();
         $this->line('  <options=bold>Comprobación de la instalación</>');

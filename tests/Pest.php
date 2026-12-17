@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\ApiKey;
 use App\Modules\ModuleRegistry;
+use App\Support\Installation\Check;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -157,4 +158,20 @@ function paginatedOrders(Closure $visit): array
 function expectStablePagination(Closure $visit): void
 {
     expect(paginatedOrders($visit))->not->toBeEmpty()->each->toMatch('/`id` (asc|desc)$/');
+}
+
+/**
+ * Comprobación de la instalación, por su nombre.
+ *
+ * @param  list<Check>  $checks
+ */
+function check(array $checks, string $name): Check
+{
+    foreach ($checks as $check) {
+        if ($check->name === $name) {
+            return $check;
+        }
+    }
+
+    throw new RuntimeException("No existe la comprobación «{$name}».");
 }
