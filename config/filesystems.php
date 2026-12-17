@@ -47,6 +47,18 @@ return [
             'report' => false,
         ],
 
+        // Para los alojamientos que no dejan crear enlaces simbólicos: guarda
+        // los archivos directamente en la carpeta pública. Se elige con
+        // MEDIA_DISK=public_directo antes de subir la primera imagen.
+        'public_directo' => [
+            'driver' => 'local',
+            'root' => public_path('storage'),
+            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage',
+            'visibility' => 'public',
+            'throw' => false,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

@@ -39,6 +39,8 @@ class EnvironmentReport
             $this->application(),
             $this->database(),
             $this->storage(),
+            $this->publicDirectory(),
+            $this->build(),
             $this->mail(),
             $this->security(),
             $this->morphAliases(),
@@ -219,21 +221,31 @@ class EnvironmentReport
         // Sin este enlace las imágenes de la biblioteca no se ven en la web.
         $link = public_path('storage');
 
-        $checks[] = file_exists($link)
+        $checks[] = is_dir($link)
             ? Check::ok('Enlace de archivos', 'public/storage existe')
             : Check::error(
                 'Enlace de archivos',
                 'Falta public/storage y las imágenes no se verán',
-                'Ejecuta `php artisan storage:link`. Si el alojamiento no admite enlaces simbólicos, mira docs/DESPLIEGUE.md.',
+                'Ejecuta `php artisan panel:publicar`. Si el alojamiento no admite enlaces simbólicos, pon MEDIA_DISK=public_directo.',
             );
 
         try {
             $disk = Storage::disk((string) config('media.disk'));
             $probe = 'comprobacion-'.Str::random(8).'.txt';
             $disk->put($probe, 'ok');
+
+            // Guardarlo no basta: el enlace puede llevar a otra carpeta, por
+            // ejemplo a la de antes de mover el proyecto.
+            $isVisible = ! $this->servesMediaFromPublic() || is_file(public_path('storage/'.$probe));
             $disk->delete($probe);
 
-            $checks[] = Check::ok('Biblioteca', 'Se pueden guardar archivos');
+            $checks[] = $isVisible
+                ? Check::ok('Biblioteca', 'Se pueden guardar archivos')
+                : Check::error(
+                    'Biblioteca',
+                    'Los archivos se guardan, pero no se ven a través de '.public_path('storage'),
+                    'Si ese enlace lleva a otra carpeta, bórralo. Después, `php artisan panel:publicar`.',
+                );
         } catch (Throwable $exception) {
             $checks[] = Check::error(
                 'Biblioteca',
@@ -243,6 +255,101 @@ class EnvironmentReport
         }
 
         return $checks;
+    }
+
+    /**
+     * Si la biblioteca guarda en un disco que se ve a través de `storage`.
+     */
+    private function servesMediaFromPublic(): bool
+    {
+        $disk = (array) config('filesystems.disks.'.config('media.disk'));
+
+        return ($disk['driver'] ?? null) === 'local' && Str::endsWith((string) ($disk['url'] ?? ''), '/storage');
+    }
+
+    /**
+     * Que la carpeta del dominio lleve a este proyecto y no lo deje a la vista.
+     *
+     * @return list<Check>
+     */
+    private function publicDirectory(): array
+    {
+        if (PublicDirectory::exposesProject()) {
+            return [Check::error(
+                'Carpeta pública',
+                'Contiene el proyecto: el .env y el código se podrían descargar',
+                'Mueve el proyecto fuera de '.public_path().' y corrige APP_PUBLIC_PATH.',
+            )];
+        }
+
+        if (! PublicDirectory::isSeparate()) {
+            return [Check::ok('Carpeta pública', 'La del proyecto')];
+        }
+
+        $index = public_path('index.php');
+        $contents = is_file($index) ? (string) file_get_contents($index) : null;
+
+        return [match (true) {
+            $contents === null => Check::error(
+                'Carpeta pública',
+                'Falta index.php en '.public_path(),
+                'Ejecuta `php artisan panel:publicar`.',
+            ),
+            $contents === PublicFiles::indexContents() => Check::ok('Carpeta pública', public_path()),
+            str_contains($contents, PublicFiles::INDEX_MARK) => Check::error(
+                'Carpeta pública',
+                'El index.php es de otra versión o lleva a otro proyecto',
+                'Ejecuta `php artisan panel:publicar`.',
+            ),
+            // Uno hecho a mano puede escribir la ruta de muchas formas: no se
+            // puede saber si está bien, así que no se da por roto.
+            default => Check::warning(
+                'Carpeta pública',
+                'El index.php de '.public_path().' no lo ha generado el panel',
+                'Si funciona, no hay prisa. `php artisan panel:publicar --forzar` lo sustituye y guarda una copia.',
+            ),
+        }];
+    }
+
+    /**
+     * La compilación del frontend, que no va en el repositorio.
+     *
+     * @return list<Check>
+     */
+    private function build(): array
+    {
+        $published = new BuildManifest(public_path('build'));
+        $problem = $published->problem();
+
+        if ($problem !== null) {
+            return [Check::error(
+                'Frontend',
+                $problem,
+                'Compila con `npm ci --include=dev && npm run build` y ejecuta `php artisan panel:publicar`.',
+            )];
+        }
+
+        // Con este archivo el panel pide los recursos al servidor de
+        // desarrollo, que en producción no existe.
+        if (is_file(public_path('hot'))) {
+            return [Check::error(
+                'Frontend',
+                'Existe '.public_path('hot').' y el panel busca los recursos en el servidor de desarrollo',
+                'Bórralo.',
+            )];
+        }
+
+        $compiled = new BuildManifest(PublicDirectory::bundled().'/build');
+
+        if ($compiled->exists() && $compiled->hash() !== $published->hash()) {
+            return [Check::warning(
+                'Frontend',
+                'La última compilación no está publicada',
+                'Ejecuta `php artisan panel:publicar`.',
+            )];
+        }
+
+        return [Check::ok('Frontend', 'Compilado y completo')];
     }
 
     /**

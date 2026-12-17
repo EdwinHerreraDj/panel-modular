@@ -117,10 +117,12 @@ class Setting extends Model
 
     /**
      * URL pública de una imagen de la configuración.
+     *
+     * Del mismo disco en el que las guarda `StoreUploadedImage`.
      */
     public function imageUrl(?string $path): ?string
     {
-        return $path === null ? null : Storage::disk('public')->url($path);
+        return $path === null ? null : Storage::disk((string) config('media.disk', 'public'))->url($path);
     }
 
     /**

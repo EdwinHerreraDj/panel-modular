@@ -56,6 +56,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Carpeta pública
+    |--------------------------------------------------------------------------
+    |
+    | Vacía, es la `public/` del proyecto. En los alojamientos donde la carpeta
+    | del dominio no se puede cambiar (HestiaCP, por ejemplo) el proyecto va en
+    | una carpeta privada y aquí se pone la del dominio, absoluta o relativa al
+    | proyecto: `../../public_html`. Después, `php artisan panel:publicar`.
+    |
+    */
+
+    'public_path' => env('APP_PUBLIC_PATH'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
     |

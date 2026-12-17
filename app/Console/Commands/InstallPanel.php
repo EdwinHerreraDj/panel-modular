@@ -43,7 +43,7 @@ class InstallPanel extends Command
         }
 
         $this->seedRoles();
-        $this->linkStorage();
+        $this->publishFiles();
 
         if (! $this->option('sin-superadmin')) {
             $this->createSuperAdmin();
@@ -127,28 +127,14 @@ class InstallPanel extends Command
     }
 
     /**
-     * Enlace de `public/storage`, sin el que no se ve ninguna imagen.
+     * Archivos públicos y enlace de las imágenes.
      *
-     * En algunos alojamientos compartidos los enlaces simbólicos están
-     * capados. Cuando falla se dice qué hacer en lugar de dejar el error de
-     * PHP a la vista.
+     * Si falta algo se cuenta y se sigue: el repaso final lo recoge, y lo demás
+     * de la instalación no depende de ello.
      */
-    private function linkStorage(): void
+    private function publishFiles(): void
     {
-        if (file_exists(public_path('storage'))) {
-            $this->components->info('El enlace public/storage ya existía.');
-
-            return;
-        }
-
-        try {
-            Artisan::call('storage:link');
-            $this->components->info('Creado el enlace public/storage.');
-        } catch (Throwable) {
-            $this->components->warn('No se ha podido crear el enlace simbólico.');
-            $this->line('  <fg=gray>→ Este alojamiento no admite enlaces. Mira la sección');
-            $this->line('    «Si no se pueden crear enlaces» de docs/DESPLIEGUE.md.</>');
-        }
+        Artisan::call('panel:publicar', [], $this->getOutput());
     }
 
     private function createSuperAdmin(): void

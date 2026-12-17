@@ -7,9 +7,13 @@ use App\Models\User;
 use App\Modules\ModuleRegistry;
 use App\Support\Installation\Check;
 use App\Support\Installation\EnvironmentReport;
+use App\Support\Installation\PublicFiles;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
+use Tests\Support\TemporaryInstallation;
 
 /**
  * Comprobación por su nombre.
@@ -40,9 +44,18 @@ function productionEnvironment(): void
     config()->set('api.require_key', true);
     config()->set('queue.default', 'sync');
     config()->set('security.hsts.enabled', true);
+
+    // Con los archivos públicos en su sitio, en una carpeta temporal.
+    $installation = test()->installation ??= new TemporaryInstallation;
+    app(PublicFiles::class)->publish($installation->build());
 }
 
+afterEach(function (): void {
+    $this->installation?->remove();
+});
+
 beforeEach(function (): void {
+    $this->installation = null;
     $this->seed(RolesAndPermissionsSeeder::class);
     User::factory()->superAdmin()->create();
 });
@@ -386,4 +399,60 @@ it('con todas aplicadas no hay avisos de ningún módulo, activo o no', function
 
     expect(check($checks, 'Migraciones')->isError())->toBeFalse()
         ->and(array_filter($checks, fn (Check $check): bool => str_starts_with($check->name, 'Módulo ')))->toBe([]);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Carpeta pública y frontend
+|--------------------------------------------------------------------------
+*/
+
+it('da error si la carpeta pública contiene el proyecto', function (): void {
+    productionEnvironment();
+    app()->usePublicPath(base_path());
+
+    expect(check(app(EnvironmentReport::class)->run(), 'Carpeta pública')->isError())->toBeTrue();
+});
+
+it('comprueba que el index.php lleva a este proyecto', function (?string $contents, string $level): void {
+    productionEnvironment();
+
+    $contents === null
+        ? unlink(public_path('index.php'))
+        : file_put_contents(public_path('index.php'), $contents);
+
+    expect(check(app(EnvironmentReport::class)->run(), 'Carpeta pública')->level)->toBe($level);
+})->with([
+    'no está' => [null, 'error'],
+    'lleva a otro proyecto' => ['<?php // '.PublicFiles::INDEX_MARK.' /otro/sitio', 'error'],
+    'hecho a mano' => ['<?php require "/ruta/bootstrap/app.php";', 'warning'],
+    'el generado' => [fn () => PublicFiles::indexContents(), 'ok'],
+]);
+
+it('da error si falta la compilación del frontend o está a medias', function (string $file): void {
+    productionEnvironment();
+    unlink(public_path('build/'.$file));
+
+    $check = check(app(EnvironmentReport::class)->run(), 'Frontend');
+
+    expect($check->isError())->toBeTrue()
+        ->and($check->fix)->toContain('npm run build');
+})->with(['manifest.json', 'assets/app-a1.js']);
+
+it('da error si quedó el archivo del servidor de desarrollo', function (): void {
+    productionEnvironment();
+    File::put(public_path('hot'), 'http://localhost:5173');
+
+    expect(check(app(EnvironmentReport::class)->run(), 'Frontend')->message)->toContain('servidor de desarrollo');
+});
+
+it('da error si las imágenes se guardan donde la web no las ve', function (): void {
+    productionEnvironment();
+
+    $elsewhere = $this->installation->root.'/otra-carpeta';
+    File::ensureDirectoryExists($elsewhere);
+    config()->set('filesystems.disks.public.root', $elsewhere);
+    Storage::forgetDisk('public');
+
+    expect(check(app(EnvironmentReport::class)->run(), 'Biblioteca')->isError())->toBeTrue();
 });

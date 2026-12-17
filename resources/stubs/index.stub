@@ -1,0 +1,22 @@
+<?php
+
+// {{ marca }}. No lo edites: se reescribe en cada despliegue.
+
+use Illuminate\Foundation\Application;
+use Illuminate\Http\Request;
+
+define('LARAVEL_START', microtime(true));
+
+// El proyecto está fuera de esta carpeta, donde no se puede llegar desde la web.
+$project = {{ proyecto }};
+
+if (file_exists($maintenance = $project.'/storage/framework/maintenance.php')) {
+    require $maintenance;
+}
+
+require $project.'/vendor/autoload.php';
+
+/** @var Application $app */
+$app = require_once $project.'/bootstrap/app.php';
+
+$app->handleRequest(Request::capture());
