@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Support\ApiCache;
+use App\Support\ApiCacheKey;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -31,10 +32,13 @@ class CacheApiResponse
             return $next($request);
         }
 
-        $name = $request->route()?->getName() ?? $request->path();
+        $key = ApiCacheKey::for($request);
 
-        /** @var array<string, mixed> $parameters */
-        $parameters = array_merge($request->query(), $request->route()?->parameters() ?? []);
+        if ($key === null) {
+            return $next($request);
+        }
+
+        ['name' => $name, 'parameters' => $parameters] = $key;
 
         $cached = ApiCache::read($name, $parameters);
 
@@ -49,7 +53,9 @@ class CacheApiResponse
         if ($response->getStatusCode() === 200) {
             $content = $response->getContent();
 
-            if (is_string($content) && $content !== '') {
+            // Un filtro que no encuentra nada tampoco: los valores que no
+            // existen son infinitos, y contestar que no hay nada es barato.
+            if (is_string($content) && $content !== '' && ! self::isEmptySearch($content, $parameters)) {
                 ApiCache::write($name, $parameters, $content);
             }
         }
@@ -57,6 +63,18 @@ class CacheApiResponse
         $response->headers->set('X-Cache', 'MISS');
 
         return $response;
+    }
+
+    /**
+     * @param  array<string, string|int|bool>  $parameters
+     */
+    private static function isEmptySearch(string $content, array $parameters): bool
+    {
+        // En la primera página sin filtros, «nada» es una respuesta normal.
+        $isFiltered = ($parameters['pagina'] ?? 1) !== 1
+            || array_diff_key($parameters, ['pagina' => true, 'por_pagina' => true]) !== [];
+
+        return $isFiltered && str_contains($content, '"datos":[]');
     }
 
     private function json(string $content, bool $hit): Response

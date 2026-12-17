@@ -157,13 +157,13 @@ final class ApiEndpoints
                 parameters: [
                     ['name' => 'pagina', 'description' => 'Número de página. También se admite `page`; si llegan los dos, manda `pagina`', 'example' => '1'],
                     ['name' => 'por_pagina', 'description' => 'Artículos por página', 'example' => '12'],
-                    ['name' => 'buscar', 'description' => 'Busca en nombre, referencia, marca y resumen', 'example' => 'camiseta'],
+                    ['name' => 'buscar', 'description' => 'Busca en nombre, referencia, marca y resumen', 'example' => 'camiseta', 'cache' => false],
                     ['name' => 'categoria', 'description' => 'Slug de una categoría; incluye sus subcategorías', 'example' => 'ropa'],
-                    ['name' => 'destacados', 'description' => '1 para solo los destacados', 'example' => ''],
-                    ['name' => 'en_oferta', 'description' => '1 para solo los que tienen una promoción en vigor', 'example' => ''],
-                    ['name' => 'disponibles', 'description' => '1 para esconder los agotados', 'example' => ''],
+                    ['name' => 'destacados', 'description' => '1 para solo los destacados', 'example' => '', 'cache' => 'boolean'],
+                    ['name' => 'en_oferta', 'description' => '1 para solo los que tienen una promoción en vigor', 'example' => '', 'cache' => 'boolean'],
+                    ['name' => 'disponibles', 'description' => '1 para esconder los agotados', 'example' => '', 'cache' => 'boolean'],
                     ['name' => 'marca', 'description' => 'Solo los de esta marca', 'example' => ''],
-                    ['name' => 'orden', 'description' => 'destacados, novedades, precio_asc, precio_desc o nombre', 'example' => 'destacados'],
+                    ['name' => 'orden', 'description' => 'destacados, novedades, precio_asc, precio_desc o nombre', 'example' => 'destacados', 'cache' => ['novedades', 'precio_asc', 'precio_desc', 'nombre']],
                 ],
                 example: ['datos' => [$product], 'paginacion' => $pagination],
                 notes: [

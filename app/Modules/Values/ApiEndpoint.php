@@ -17,7 +17,11 @@ final readonly class ApiEndpoint
     /**
      * @param  string  $key  Identificador corto, único en toda la API
      * @param  string  $path  Ruta sin el prefijo, con `{slug}` si lleva parámetro
-     * @param  list<array{name: string, description: string, example: string}>  $parameters
+     * @param  list<array{name: string, description: string, example: string, cache?: false|'text'|'boolean'|list<string>}>  $parameters
+     *                                                                                                                                    Cada uno tal como lo lee el controlador: solo los declarados distinguen
+     *                                                                                                                                    una respuesta guardada de otra. Con `cache` se dice cómo se lee:
+     *                                                                                                                                    `boolean`, una lista con los valores admitidos, o `false` para no
+     *                                                                                                                                    guardar cuando venga (una búsqueda libre). Si no se dice, es texto.
      * @param  array<string, mixed>  $example  Respuesta de ejemplo, escrita a mano
      * @param  list<string>  $notes  Avisos que se añaden bajo la tabla de parámetros
      * @param  int  $position  Orden en la documentación; el núcleo deja libre de 30 a 60
@@ -54,7 +58,12 @@ final readonly class ApiEndpoint
             'title' => $this->title,
             'description' => $this->description,
             'requires_key' => $this->requiresKey,
-            'parameters' => $this->parameters,
+            // `cache` es cosa nuestra: ni se documenta ni llega al navegador.
+            'parameters' => array_map(fn (array $parameter): array => [
+                'name' => $parameter['name'],
+                'description' => $parameter['description'],
+                'example' => $parameter['example'],
+            ], $this->parameters),
         ];
     }
 }

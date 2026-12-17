@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Actions\PruneExpiredCache;
 use Illuminate\Support\Facades\Cache;
+use Throwable;
 
 /**
  * Caché de las respuestas de la API pública.
@@ -13,7 +15,7 @@ use Illuminate\Support\Facades\Cache;
  * sistema de archivos, y ninguno de los dos admite etiquetas. Así que en lugar
  * de borrar claves una a una se usa un **número de versión**: forma parte de
  * cada clave, y subirlo deja obsoleto todo lo guardado de golpe. Las entradas
- * viejas caducan solas.
+ * viejas caducan, y `PruneExpiredCache` las retira.
  *
  * Es más barato que recorrer y borrar, y sobre todo es atómico: no existe el
  * momento intermedio en el que media caché está limpia y la otra media no.
@@ -26,6 +28,8 @@ class ApiCache
      * Prefijo de las claves. Sirve además para reconocerlas en la tabla `cache`.
      */
     private const PREFIX = 'api.response';
+
+    private const PRUNE_KEY = 'api.cache.prune-check';
 
     /**
      * Respuesta guardada, si la hay.
@@ -52,7 +56,49 @@ class ApiCache
             return;
         }
 
+        if (! self::hasRoom()) {
+            return;
+        }
+
         Cache::put(self::key($name, $parameters), $payload, self::seconds());
+    }
+
+    /**
+     * Si caben más respuestas en este plazo, contando la que se va a guardar.
+     */
+    private static function hasRoom(): bool
+    {
+        $counter = self::PREFIX.'.count.v'.self::version();
+
+        if (Cache::add($counter, 0, self::seconds())) {
+            self::pruneLater();
+        }
+
+        $count = Cache::increment($counter);
+
+        return ! is_int($count) || $count <= (int) config('api.cache_max_entries');
+    }
+
+    /**
+     * Retira lo caducado cuando ya se ha respondido, como mucho cada hora.
+     *
+     * Se engancha aquí y no al planificador porque hay alojamientos sin cron, y
+     * porque una web que solo usa la API puede pasar meses sin que nadie entre
+     * en el panel.
+     */
+    private static function pruneLater(): void
+    {
+        if (! Cache::add(self::PRUNE_KEY, true, now()->addHour())) {
+            return;
+        }
+
+        app()->terminating(function (): void {
+            try {
+                app(PruneExpiredCache::class)->handle();
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        });
     }
 
     /**

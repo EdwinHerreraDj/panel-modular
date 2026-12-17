@@ -717,7 +717,7 @@ class BlogModule extends BaseModule
                     ['name' => 'por_pagina', 'description' => 'Artículos por página (máximo 50)', 'example' => '12'],
                     ['name' => 'categoria', 'description' => 'Filtra por la dirección de una categoría', 'example' => 'noticias'],
                     ['name' => 'etiqueta', 'description' => 'Filtra por la dirección de una etiqueta', 'example' => 'novedades'],
-                    ['name' => 'buscar', 'description' => 'Busca en título, extracto y contenido', 'example' => 'pizza'],
+                    ['name' => 'buscar', 'description' => 'Busca en título, extracto y contenido', 'example' => 'pizza', 'cache' => false],
                 ],
                 example: [
                     'datos' => [$article],

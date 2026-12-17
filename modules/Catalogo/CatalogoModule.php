@@ -201,7 +201,7 @@ class CatalogoModule extends BaseModule
                 parameters: [
                     ['name' => 'pagina', 'description' => 'Número de página. También se admite `page`; si llegan los dos, manda `pagina`', 'example' => '1'],
                     ['name' => 'por_pagina', 'description' => 'Productos por página', 'example' => '24'],
-                    ['name' => 'buscar', 'description' => 'Busca en nombre, referencia y resumen', 'example' => 'roble'],
+                    ['name' => 'buscar', 'description' => 'Busca en nombre, referencia y resumen', 'example' => 'roble', 'cache' => false],
                 ],
                 example: [
                     'datos' => [$product],

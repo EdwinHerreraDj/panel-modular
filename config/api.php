@@ -71,6 +71,11 @@ return [
 
     'cache_seconds' => (int) env('API_CACHE_SECONDS', 300),
 
+    // Respuestas distintas que se guardan como mucho en cada plazo. A partir de
+    // ahí se contesta igual, pero sin guardar: nadie puede llenar la base de
+    // datos o el disco a base de pedir combinaciones de filtros.
+    'cache_max_entries' => (int) env('API_CACHE_MAX_ENTRIES', 500),
+
     /*
     |--------------------------------------------------------------------------
     | Orígenes permitidos (CORS)
