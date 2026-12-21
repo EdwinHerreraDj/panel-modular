@@ -41,6 +41,30 @@ final class SyncMediaUsage
     }
 
     /**
+     * Fija los archivos que ocupan un papel con sitio para varios, como las
+     * imágenes colocadas dentro de un texto.
+     *
+     * @param  list<int>  $mediaIds
+     */
+    public function setMany(Model $usable, string $role, array $mediaIds): void
+    {
+        MediaUsage::query()
+            ->where('usable_type', $usable->getMorphClass())
+            ->where('usable_id', $usable->getKey())
+            ->where('role', $role)
+            ->delete();
+
+        foreach (array_unique($mediaIds) as $mediaId) {
+            MediaUsage::query()->create([
+                'media_id' => $mediaId,
+                'usable_type' => $usable->getMorphClass(),
+                'usable_id' => $usable->getKey(),
+                'role' => $role,
+            ]);
+        }
+    }
+
+    /**
      * Elimina todos los usos registrados de un elemento.
      *
      * Se llama al borrar definitivamente algo; con el borrado lógico los usos

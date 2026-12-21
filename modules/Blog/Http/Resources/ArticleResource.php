@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Blog\Http\Resources;
 
+use App\Support\ContentImages;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\Blog\Models\Article;
@@ -45,7 +46,8 @@ class ArticleResource extends JsonResource
             'titulo' => $article->title,
             'slug' => $article->slug,
             'extracto' => $article->excerpt,
-            'contenido_html' => $this->withContent ? $article->content : null,
+            // Las imágenes del texto, con el dominio del panel: la web vive en otro.
+            'contenido_html' => $this->withContent ? ContentImages::forPublic($article->content) : null,
             'minutos_lectura' => $article->reading_minutes,
 
             'imagen_destacada' => $article->featuredMedia === null ? null : [

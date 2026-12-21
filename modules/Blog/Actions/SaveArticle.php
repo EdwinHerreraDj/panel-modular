@@ -9,6 +9,7 @@ use App\Actions\RecordActivity;
 use App\Enums\ActivityEvent;
 use App\Enums\RevisionType;
 use App\Models\User;
+use App\Support\ContentImages;
 use App\Support\HtmlSanitizer;
 use Illuminate\Support\Facades\DB;
 use Modules\Blog\Enums\ArticleStatus;
@@ -76,6 +77,7 @@ final class SaveArticle
             $article->save();
 
             $this->syncMediaUsage->set($article, 'featured', $article->featured_media_id);
+            $this->syncMediaUsage->setMany($article, 'content', ContentImages::mediaIds($article->content));
             $this->syncTaxonomies($article, $data);
 
             // Cuando el artículo es público, sus categorías y etiquetas ya no

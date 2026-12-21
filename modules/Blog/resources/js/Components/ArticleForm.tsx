@@ -248,6 +248,7 @@ export default function ArticleForm({
                                 onChange={(html) => setData('content', html)}
                                 error={errors.content}
                                 maxBytes={limits.article_bytes}
+                                allowImages
                             />
 
                             {readingMinutes > 0 && (

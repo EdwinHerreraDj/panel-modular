@@ -8,6 +8,7 @@ use App\Actions\Media\SyncMediaUsage;
 use App\Actions\RecordActivity;
 use App\Enums\ActivityEvent;
 use App\Models\User;
+use App\Support\ContentImages;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Modules\Blog\Enums\ArticleStatus;
@@ -66,6 +67,7 @@ final class DuplicateArticle
             $copy->save();
 
             $this->syncMediaUsage->set($copy, 'featured', $copy->featured_media_id);
+            $this->syncMediaUsage->setMany($copy, 'content', ContentImages::mediaIds($copy->content));
 
             $copy->categories()->sync($original->categories()->pluck('categories.id')->all());
             $copy->tags()->sync($original->tags()->pluck('tags.id')->all());

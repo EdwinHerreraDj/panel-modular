@@ -37,6 +37,9 @@ export interface MediaPickerItem {
     width: number | null
     height: number | null
     size: string
+    /** Dirección con la que se coloca dentro de un texto, y sus medidas. */
+    content_url: string
+    content_size: { width: number; height: number } | null
 }
 
 export type MediaProcessingStatus = 'pending' | 'done' | 'failed'

@@ -23,7 +23,8 @@ export function editorExtensions(placeholder: string): Extensions {
                 HTMLAttributes: { rel: "noopener noreferrer" },
             },
         }),
-        Image.configure({ inline: false }),
+        // `lazy`: las del texto casi nunca están a la vista al abrir la página.
+        Image.configure({ inline: false, HTMLAttributes: { loading: "lazy" } }),
         Youtube.configure({
             nocookie: true,
             modestBranding: true,

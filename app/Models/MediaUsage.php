@@ -106,6 +106,7 @@ class MediaUsage extends Model
             'logo_dark' => 'Logotipo (modo oscuro)',
             'favicon' => 'Favicon',
             'og_image' => 'Imagen para redes',
+            'content' => 'Dentro del texto',
             default => 'Contenido',
         };
     }

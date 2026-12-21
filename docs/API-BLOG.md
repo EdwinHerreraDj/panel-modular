@@ -535,6 +535,11 @@ Es importante entenderlo para no construir páginas que luego se queden vacías:
 etiquetas y permitiendo insertar vídeo solo de YouTube y Vimeo. Puedes insertarlo tal cual sin
 volver a sanearlo.
 
+Puede llevar **imágenes entre el texto**, con su `alt`, su `width` y su `height`. Vienen con la
+dirección completa del panel, así que tu web solo tiene que dejar cargar imágenes de ese dominio
+(si usa una política de seguridad de contenido, en `img-src`). Dales `max-width: 100%` y
+`height: auto` para que no se salgan en el móvil.
+
 ---
 
 ## Errores

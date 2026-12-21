@@ -1,11 +1,14 @@
+import { NodeSelection, TextSelection } from '@tiptap/pm/state'
 import { EditorContent, useEditor, type Editor } from '@tiptap/react'
 import { useId, useMemo, useState } from 'react'
+import MediaPicker from '@/Components/Media/MediaPicker'
 import FieldError from '@/Components/UI/FieldError'
 import Modal from '@/Components/UI/Modal'
 import TextField from '@/Components/UI/TextField'
 import { cspNonce } from '@/lib/cspNonce'
 import { contentSize } from './contentSize'
 import { editorExtensions } from './extensions'
+import type { MediaPickerItem } from '@/types'
 
 interface RichTextEditorProps {
     label: string
@@ -15,6 +18,8 @@ interface RichTextEditorProps {
     placeholder?: string
     /** Lo que admite el servidor, en bytes. Al acercarse se avisa. */
     maxBytes?: number
+    /** Deja colocar imágenes de la biblioteca entre el texto. */
+    allowImages?: boolean
 }
 
 interface ToolButton {
@@ -39,6 +44,7 @@ export default function RichTextEditor({
     error,
     placeholder = 'Empieza a escribir el artículo…',
     maxBytes,
+    allowImages = false,
 }: RichTextEditorProps) {
     const id = useId()
     const errorId = `${id}-error`
@@ -49,6 +55,9 @@ export default function RichTextEditor({
     const [linkUrl, setLinkUrl] = useState('')
     const [videoDialogOpen, setVideoDialogOpen] = useState(false)
     const [videoUrl, setVideoUrl] = useState('')
+    const [pickerOpen, setPickerOpen] = useState(false)
+    const [image, setImage] = useState<MediaPickerItem | null>(null)
+    const [imageAlt, setImageAlt] = useState('')
 
     const editor = useEditor({
         extensions: editorExtensions(placeholder),
@@ -93,6 +102,45 @@ export default function RichTextEditor({
 
         setVideoUrl('')
         setVideoDialogOpen(false)
+    }
+
+    function chooseImage(media: MediaPickerItem) {
+        setImage(media)
+        setImageAlt(media.alt_text ?? '')
+    }
+
+    function applyImage() {
+        if (image) {
+            editor
+                ?.chain()
+                .focus()
+                .setImage({
+                    src: image.content_url,
+                    alt: imageAlt.trim(),
+                    ...(image.content_size ?? {}),
+                })
+                // La imagen queda seleccionada y lo siguiente que se escribiera
+                // la sustituiría: el cursor pasa a la línea de debajo.
+                .command(({ tr, state }) => {
+                    if (!(tr.selection instanceof NodeSelection)) {
+                        return true
+                    }
+
+                    const after = tr.selection.to
+                    const paragraph = state.schema.nodes.paragraph
+
+                    if (paragraph && !tr.doc.resolve(after).nodeAfter) {
+                        tr.insert(after, paragraph.create())
+                    }
+
+                    tr.setSelection(TextSelection.near(tr.doc.resolve(after + 1)))
+
+                    return true
+                })
+                .run()
+        }
+
+        setImage(null)
     }
 
     const groups: ToolButton[][] = [
@@ -174,6 +222,15 @@ export default function RichTextEditor({
                 action: () => openLinkDialog(editor),
                 isActive: editor.isActive('link'),
             },
+            ...(allowImages
+                ? [
+                      {
+                          icon: 'ri-image-add-line',
+                          title: 'Imagen',
+                          action: () => setPickerOpen(true),
+                      },
+                  ]
+                : []),
             {
                 icon: 'ri-video-line',
                 title: 'Vídeo de YouTube',
@@ -320,6 +377,55 @@ export default function RichTextEditor({
                     hint="Solo se admiten vídeos de YouTube y Vimeo."
                 />
             </Modal>
+
+            {allowImages && (
+                <>
+                    <MediaPicker
+                        open={pickerOpen}
+                        onClose={() => setPickerOpen(false)}
+                        onSelect={chooseImage}
+                    />
+
+                    <Modal
+                        open={image !== null}
+                        onClose={() => setImage(null)}
+                        title="Insertar imagen"
+                        footer={
+                            <>
+                                <button
+                                    type="button"
+                                    onClick={() => setImage(null)}
+                                    className="btn rounded-lg border border-neutral-300 px-5 py-2.5 text-sm font-medium text-neutral-600 dark:border-neutral-500 dark:text-neutral-200"
+                                >
+                                    Cancelar
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={applyImage}
+                                    className="btn btn-primary rounded-lg px-5 py-2.5 text-sm"
+                                >
+                                    Insertar
+                                </button>
+                            </>
+                        }
+                    >
+                        {image && (
+                            <img
+                                src={image.preview_url}
+                                alt=""
+                                className="mb-4 max-h-[240px] w-full rounded-lg bg-neutral-100 object-contain dark:bg-dark-1"
+                            />
+                        )}
+                        <TextField
+                            label="Texto alternativo"
+                            value={imageAlt}
+                            onChange={(event) => setImageAlt(event.target.value)}
+                            placeholder="Qué se ve en la imagen"
+                            hint="Lo leen los buscadores y quien no puede ver la imagen. Déjalo vacío si es solo decorativa."
+                        />
+                    </Modal>
+                </>
+            )}
         </div>
     )
 }

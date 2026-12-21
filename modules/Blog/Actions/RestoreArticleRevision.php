@@ -10,6 +10,7 @@ use App\Enums\ActivityEvent;
 use App\Models\Media;
 use App\Models\Revision;
 use App\Models\User;
+use App\Support\ContentImages;
 use App\Support\HtmlSanitizer;
 use Illuminate\Support\Facades\DB;
 use Modules\Blog\Enums\ArticleVisibility;
@@ -74,6 +75,7 @@ final class RestoreArticleRevision
             $article->save();
 
             $this->syncMediaUsage->set($article, 'featured', $article->featured_media_id);
+            $this->syncMediaUsage->setMany($article, 'content', ContentImages::mediaIds($article->content));
 
             $article->categories()->sync($snapshot['category_ids'] ?? []);
             $article->tags()->sync($snapshot['tag_ids'] ?? []);

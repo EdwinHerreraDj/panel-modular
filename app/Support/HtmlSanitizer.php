@@ -263,6 +263,14 @@ final class HtmlSanitizer
 
         /** @var list<string>|null $mediaHosts */
         $mediaHosts = config('sanitizer.media_hosts');
+
+        // Las imágenes de la biblioteca. En el propio disco se guardan con una
+        // dirección relativa, que ya se admite; un almacenamiento externo tiene
+        // su dominio, y ese también vale.
+        if ($mediaHosts !== null && ($storageHost = self::storageHost()) !== null) {
+            $mediaHosts[] = $storageHost;
+        }
+
         $config = $config->allowMediaHosts($mediaHosts);
 
         // Solo esquemas que no ejecutan nada: fuera `javascript:` y `data:`.
@@ -276,6 +284,18 @@ final class HtmlSanitizer
             ->forceAttribute('a', 'rel', 'noopener noreferrer');
 
         return self::$sanitizer = new SymfonySanitizer($config);
+    }
+
+    /**
+     * Dominio de las imágenes de la biblioteca cuando no están en este panel.
+     */
+    private static function storageHost(): ?string
+    {
+        $disk = (array) config('filesystems.disks.'.config('media.disk'));
+        $host = parse_url((string) ($disk['url'] ?? ''), PHP_URL_HOST);
+        $own = parse_url((string) config('app.url'), PHP_URL_HOST);
+
+        return is_string($host) && $host !== '' && $host !== $own ? $host : null;
     }
 
     /**

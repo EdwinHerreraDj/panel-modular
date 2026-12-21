@@ -54,3 +54,11 @@ test("el editor entiende todo lo que se puede guardar desde él", () => {
         assert.ok(schema.marks[mark], mark);
     }
 });
+
+test("las imágenes del texto se cargan al acercarse a ellas", () => {
+    const image = resolveExtensions(editorExtensions("")).find(
+        (extension) => extension.name === "image",
+    );
+
+    assert.equal(image?.options.HTMLAttributes.loading, "lazy");
+});

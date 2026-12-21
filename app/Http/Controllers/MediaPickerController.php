@@ -8,6 +8,7 @@ use App\Actions\Media\StoreMedia;
 use App\Http\Requests\StoreMediaRequest;
 use App\Models\Media;
 use App\Models\User;
+use App\Support\ContentImages;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -75,6 +76,9 @@ class MediaPickerController extends Controller
             'width' => $media->width,
             'height' => $media->height,
             'size' => $media->humanSize(),
+            // Para colocarla dentro de un texto: la variante grande y su tamaño.
+            'content_url' => ContentImages::src($media),
+            'content_size' => ContentImages::dimensions($media),
         ];
     }
 }

@@ -180,6 +180,10 @@ class BlogModule extends BaseModule
                 ['type' => 'text', 'content' => 'El editor funciona como un procesador de textos: negrita, '
                     .'listas, títulos, enlaces e imágenes. También puedes pegar la dirección de un vídeo de '
                     .'YouTube o Vimeo y se inserta solo.'],
+                ['type' => 'text', 'content' => 'Para poner una imagen entre el texto, sitúate donde '
+                    .'quieras que vaya y pulsa el botón de imagen de la barra. Se abre la biblioteca: elige '
+                    .'una o sube una nueva, escribe qué se ve en ella y pulsa «Insertar». Puedes poner '
+                    .'tantas como quieras, entre párrafo y párrafo.'],
                 ['type' => 'text', 'content' => 'Si pegas texto desde Word o desde otra web, el panel limpia '
                     .'el formato que traiga escondido. Es lo que evita que un artículo se vea distinto al '
                     .'resto sin saber por qué.'],
